@@ -9,7 +9,7 @@
 
 ## Checklist
 
-- [ ] `pnpm check` passes
+- [ ] `pnpm lint` passes
 - [ ] `pnpm test:unit` passes
 - [ ] `pnpm test:e2e` passes
 - [ ] `README` updated if needed

@@ -23,11 +23,12 @@ pnpm test        # All tests
 
 ### Linting and formatting
 ```bash
-pnpm check    # Check for issues
-pnpm format   # Auto-fix formatting
+pnpm lint     # Check the format, the lint rules and the types
+pnpm check    # Fix the format and the lint problems that have a safe fix
+pnpm format   # Format the code
 ```
 
-All PRs must pass `pnpm check` — enforced via GitHub Actions.
+All PRs must pass `pnpm lint` — enforced via GitHub Actions.
 
 ## Project structure
 ```
@@ -50,7 +51,7 @@ astro-metadata/
     unit/
   playwright.config.ts
   vitest.config.ts
-  prettier.config.mjs
+  vite.config.ts
 ```
 
 The e2e tests run each fixture with `astro dev` and with `astro preview`. Astro 7 moves the servers into the background when it detects an agent. Set `ASTRO_DEV_BACKGROUND=0 ASTRO_PREVIEW_BACKGROUND=0` to prevent this.
@@ -69,7 +70,7 @@ pnpm bots:update
 
 1. Create a feature branch from `main`
 2. Make your changes
-3. Run `pnpm check` and `pnpm test`
+3. Run `pnpm lint` and `pnpm test`
 4. Submit a PR with a clear description
 
 ## Code style
