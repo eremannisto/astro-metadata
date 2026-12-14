@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { readIco, readPng } from "../lib/image.ts"
 
 // The background color of the Apple icon in the fixture: #1e40af
-const BACKGROUND = { r: 0x1e, g: 0x40, b: 0xaf, alpha: 255 }
+const BACKGROUND = { red: 0x1e, green: 0x40, blue: 0xaf, alpha: 255 }
 
 test.describe("generated favicon tags", () => {
   test("renders the tags with a hash in the URLs", async ({ page }) => {

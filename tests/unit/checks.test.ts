@@ -301,22 +301,22 @@ describe("checkAssets", () => {
   })
 })
 
-describe("checkSite", () => {
-  /**
-   * Returns a built page with a title, a description, a canonical URL and hreflang links.
-   */
-  function page(path: string, title: string, hreflang: Record<string, string> = {}) {
-    const links = Object.entries(hreflang).map(([locale, href]) => {
-      return `<link rel="alternate" hreflang="${locale}" href="${href}">`
-    })
-    return {
-      path,
-      head: parseHead(
-        `<head><title>${title}</title><meta name="description" content="Same"><link rel="canonical" href="https://example.com${path}">${links.join("")}</head>`
-      ),
-    }
+/**
+ * Returns a built page with a title, a description, a canonical URL and hreflang links.
+ */
+function page(path: string, title: string, hreflang: Record<string, string> = {}) {
+  const links = Object.entries(hreflang).map(([locale, href]) => {
+    return `<link rel="alternate" hreflang="${locale}" href="${href}">`
+  })
+  return {
+    path,
+    head: parseHead(
+      `<head><title>${title}</title><meta name="description" content="Same"><link rel="canonical" href="https://example.com${path}">${links.join("")}</head>`
+    ),
   }
+}
 
+describe("checkSite", () => {
   it("finds the same title and description on more pages", () => {
     const problems = checkSite([page("/a", "Same"), page("/b", "Same"), page("/c", "Other")])
     expect(

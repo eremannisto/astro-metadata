@@ -50,8 +50,8 @@ function favicon(data: PageMetadata): string | undefined {
   const svg = icons.find((icon) => {
     return icon.type === "image/svg+xml"
   })
-  const largest = [...icons].sort((a, b) => {
-    return (toNumber(b.sizes) ?? 0) - (toNumber(a.sizes) ?? 0)
+  const largest = icons.toSorted((first, second) => {
+    return (toNumber(second.sizes) ?? 0) - (toNumber(first.sizes) ?? 0)
   })[0]
   return (svg ?? largest)?.href
 }

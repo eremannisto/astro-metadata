@@ -12,10 +12,10 @@ import { google } from "./google.ts"
 import { linkedin } from "./linkedin.ts"
 import { sharedPage } from "./page.ts"
 import type { Platform } from "./platform.ts"
-import styles from "./previews-view.css?inline"
 import { slack } from "./slack.ts"
 import { twitter } from "./twitter.ts"
 import { whatsapp } from "./whatsapp.ts"
+import styles from "./previews-view.css?inline"
 
 const PLATFORMS: Platform[] = [google, twitter, facebook, linkedin, whatsapp, discord, slack]
 

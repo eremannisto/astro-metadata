@@ -34,9 +34,15 @@ type IconFile = {
   use: string
 }
 
-/** The part of a web app manifest that the Overview reads. */
-type ManifestJson = {
-  icons?: { src: string; sizes?: string; type?: string }[]
+/** An icon of a web app manifest: the part that the Overview reads. */
+type ManifestIcon = { src: string; sizes?: string; type?: string }
+
+/**
+ * Returns the icons of a web app manifest, or an empty list for a manifest without icons.
+ */
+function manifestIconsOf(manifest: unknown): ManifestIcon[] {
+  if (typeof manifest !== "object" || manifest === null || !("icons" in manifest)) return []
+  return Array.isArray(manifest.icons) ? manifest.icons : []
 }
 
 /**
@@ -63,7 +69,7 @@ function iconFiles(data: PageMetadata): IconFile[] {
   })
 
   const manifest = data.manifest
-  const manifestIcons = (manifest?.data as ManifestJson | undefined)?.icons ?? []
+  const manifestIcons = manifestIconsOf(manifest?.data)
   // Manifest icon paths are relative to the manifest URL
   const base = new URL(manifest?.url ?? "", location.href)
   for (const icon of manifestIcons) {
@@ -77,8 +83,8 @@ function iconFiles(data: PageMetadata): IconFile[] {
     })
   }
 
-  return files.sort((a, b) => {
-    return sizeOf(a) - sizeOf(b)
+  return files.toSorted((first, second) => {
+    return sizeOf(first) - sizeOf(second)
   })
 }
 
@@ -195,17 +201,17 @@ export class OverviewView extends LitElement {
   /**
    * Returns an alert with the checks of one level, e.g. all errors.
    */
-  renderAlert(level: Level, heading: string, checks: Check[]) {
+  renderAlert(level: Level, title: string, checks: Check[]) {
     const items: AlertItem[] = checks.map((check) => {
       return { content: withCode(check.message), target: check.field }
     })
     return html`
       <astro-metadata-alert
         level=${level}
-        heading=${heading}
+        heading=${title}
         .items=${items}
         @select=${(event: CustomEvent<string>) => {
-          this.showField(event.detail)
+          void this.showField(event.detail)
         }}
       ></astro-metadata-alert>
     `

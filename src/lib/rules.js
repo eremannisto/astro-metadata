@@ -37,17 +37,17 @@ const IMAGE = {
   ratio: { min: 1.6, max: 2.1 },
 }
 
-const TWITTER_CARDS = ["summary", "summary_large_image", "app", "player"]
+const TWITTER_CARDS = new Set(["summary", "summary_large_image", "app", "player"])
 
 /**
  * Returns "1 title tag" or "2 title tags".
  *
- * @param {number} count
+ * @param {number} amount
  * @param {string} word
  * @returns {string}
  */
-function count(count, word) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`
+function count(amount, word) {
+  return `${amount} ${word}${amount === 1 ? "" : "s"}`
 }
 
 /**
@@ -105,7 +105,7 @@ function hreflangLinks(head) {
 
 // Text that a template leaves when a value is missing, e.g. "undefined | My Site"
 const PLACEHOLDER = /\[object Object\]|%s|\{\{|\}\}/
-const EMPTY_VALUES = ["undefined", "null", "nan"]
+const EMPTY_VALUES = new Set(["undefined", "null", "nan"])
 
 /**
  * Returns the first value that contains placeholder text, or undefined.
@@ -119,7 +119,7 @@ function findPlaceholder(values) {
     if (PLACEHOLDER.test(value)) return true
     // A part of a title between separators, e.g. "undefined" in "undefined | My Site"
     return value.split(/\s[|\-–—:·]\s/).some((part) => {
-      return EMPTY_VALUES.includes(part.trim().toLowerCase())
+      return EMPTY_VALUES.has(part.trim().toLowerCase())
     })
   })
 }
@@ -136,7 +136,7 @@ const REQUIRED_FIELDS = {
 }
 
 // The fields that Google recommends for an article
-const ARTICLE_TYPES = ["Article", "NewsArticle", "BlogPosting"]
+const ARTICLE_TYPES = new Set(["Article", "NewsArticle", "BlogPosting"])
 const ARTICLE_FIELDS = ["headline", "image", "datePublished", "author"]
 
 /**
@@ -367,7 +367,7 @@ export const RULES = [
     check(head) {
       for (const item of schemaItems(head)) {
         const type = typesOf(item).find((value) => {
-          return ARTICLE_TYPES.includes(value)
+          return ARTICLE_TYPES.has(value)
         })
         if (!type) continue
 
@@ -630,7 +630,7 @@ export const RULES = [
     indexed: true,
     check(head) {
       const card = head.meta["twitter:card"]
-      if (card && !TWITTER_CARDS.includes(card)) {
+      if (card && !TWITTER_CARDS.has(card)) {
         return `The \`twitter:card\` value \`${card}\` is not valid. Use \`summary\` or \`summary_large_image\`.`
       }
     },
@@ -731,12 +731,12 @@ function linksTo(page, other) {
  * Returns true for two pages that are versions of one page in other locales:
  * one of the pages has an hreflang link to the other.
  *
- * @param {import("./rules").SitePage} a
- * @param {import("./rules").SitePage} b
+ * @param {import("./rules").SitePage} page
+ * @param {import("./rules").SitePage} other
  * @returns {boolean}
  */
-function isLocaleVersion(a, b) {
-  return linksTo(a, b) || linksTo(b, a)
+function isLocaleVersion(page, other) {
+  return linksTo(page, other) || linksTo(other, page)
 }
 
 /**
@@ -777,13 +777,13 @@ function duplicates(pages, valueOf, name) {
  * Returns true for two URLs of the same page. The slash at the end does not count,
  * because the server can add or remove it.
  *
- * @param {string} a
- * @param {string} b
+ * @param {string} firstUrl
+ * @param {string} secondUrl
  * @returns {boolean}
  */
-function isSamePage(a, b) {
-  const first = new URL(a)
-  const second = new URL(b)
+function isSamePage(firstUrl, secondUrl) {
+  const first = new URL(firstUrl)
+  const second = new URL(secondUrl)
   return (
     first.origin === second.origin &&
     trimSlash(first.pathname) === trimSlash(second.pathname) &&
@@ -882,7 +882,7 @@ export const SITE_RULES = [
 ]
 
 // The image formats that all social sites show
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 
 /** WhatsApp shows no image over this file size, in bytes. */
 const MAX_IMAGE_BYTES = 600 * 1024
@@ -923,7 +923,7 @@ export const ASSET_RULES = [
     level: "warning",
     check(head, assets) {
       const type = assets.image?.ok ? assets.image.type : undefined
-      if (type && type !== "image/svg+xml" && !IMAGE_TYPES.includes(type)) {
+      if (type && type !== "image/svg+xml" && !IMAGE_TYPES.has(type)) {
         return `The \`og:image\` is a \`${type}\` file. Use JPEG, PNG or WebP: some sites show no other formats.`
       }
     },

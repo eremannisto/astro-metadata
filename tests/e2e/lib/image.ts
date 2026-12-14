@@ -9,8 +9,8 @@ export async function readPng(body: Buffer) {
   const { data } = await image.extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer({
     resolveWithObject: true,
   })
-  const [r, g, b, alpha] = data
-  return { width, height, format, corner: { r, g, b, alpha } }
+  const [red, green, blue, alpha] = data
+  return { width, height, format, corner: { red, green, blue, alpha } }
 }
 
 /**

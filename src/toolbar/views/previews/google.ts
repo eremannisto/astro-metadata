@@ -1,8 +1,8 @@
 import { html, nothing, unsafeCSS } from "lit"
 
-import styles from "./google.css?inline"
 import { truncate, truncateWidth } from "./page.ts"
 import type { Platform } from "./platform.ts"
+import styles from "./google.css?inline"
 
 /**
  * A desktop search result in dark mode.

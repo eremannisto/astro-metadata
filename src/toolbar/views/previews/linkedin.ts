@@ -2,8 +2,8 @@ import { html, unsafeCSS } from "lit"
 
 import "../../ui/image/image.ts"
 
-import styles from "./linkedin.css?inline"
 import type { Platform } from "./platform.ts"
+import styles from "./linkedin.css?inline"
 
 // An image narrower than this shows as a small image on the left
 const LARGE_WIDTH = 401

@@ -2,8 +2,8 @@ import { html, unsafeCSS } from "lit"
 
 import "../../ui/image/image.ts"
 
-import styles from "./facebook.css?inline"
 import type { Platform } from "./platform.ts"
+import styles from "./facebook.css?inline"
 
 // An image of this width or larger shows large. A smaller image shows as a small square.
 const LARGE_WIDTH = 600

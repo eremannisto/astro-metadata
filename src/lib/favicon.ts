@@ -62,6 +62,14 @@ function largestSize(file: ResolvedFaviconFile): number | undefined {
 }
 
 /**
+ * Returns the place of a file in the link tags: the ICO file, the PNG files,
+ * the SVG file and the Apple icon.
+ */
+function linkOrder(file: ResolvedFaviconFile): number {
+  return file.use === "apple" ? 3 : LINK_ORDER[file.type]
+}
+
+/**
  * The favicons that the `favicon` option of the integration generates.
  * Without the option, the lists are empty and `config` is undefined.
  */
@@ -105,15 +113,14 @@ export const Favicon = {
    * the ICO file, the PNG files, the SVG file and the Apple icon.
    */
   links(): FaviconLink[] {
-    const order = (file: ResolvedFaviconFile) => {
-      return file.use === "apple" ? 3 : LINK_ORDER[file.type]
-    }
     const files = Favicon.files
       .filter((file) => {
         return file.use !== "manifest"
       })
-      .sort((a, b) => {
-        return order(a) - order(b) || (a.sizes[0] ?? 0) - (b.sizes[0] ?? 0)
+      .toSorted((first, second) => {
+        return (
+          linkOrder(first) - linkOrder(second) || (first.sizes[0] ?? 0) - (second.sizes[0] ?? 0)
+        )
       })
 
     return files.map((file) => {

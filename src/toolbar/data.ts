@@ -64,7 +64,7 @@ export type PageMetadata = {
 }
 
 // The link tags of the metadata. Other links, e.g. stylesheets, are not metadata.
-const METADATA_LINKS = ["canonical", "icon", "apple-touch-icon", "manifest", "alternate"]
+const METADATA_LINKS = new Set(["canonical", "icon", "apple-touch-icon", "manifest", "alternate"])
 
 /**
  * Returns the attributes of a link tag.
@@ -131,7 +131,7 @@ function headSource(): string {
   const elements = [...document.head.children].filter((element) => {
     const tag = element.tagName.toLowerCase()
     if (tag === "title" || tag === "meta") return true
-    if (tag === "link") return METADATA_LINKS.includes((element as HTMLLinkElement).rel)
+    if (tag === "link") return METADATA_LINKS.has(element.getAttribute("rel") ?? "")
     return tag === "script" && element.getAttribute("type") === "application/ld+json"
   })
   return elements
@@ -266,7 +266,8 @@ export async function checkPage(): Promise<PageChecks> {
       body: JSON.stringify({ html, path: pagePath(), assets }),
     })
     if (!response.ok) throw new Error(`The server answered ${response.status}.`)
-    return (await response.json()) as PageChecks
+    const checks: PageChecks = await response.json()
+    return checks
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     return {

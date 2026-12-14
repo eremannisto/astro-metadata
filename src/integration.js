@@ -243,7 +243,9 @@ async function resolveFavicon(root, publicDir, options, logger) {
   try {
     files = resolveFaviconFiles(options.files ?? defaultFaviconFiles(svg), svg)
   } catch (error) {
-    throw new Error(`${NAME} ${error instanceof Error ? error.message : error}`, { cause: error })
+    throw new Error(`${NAME} ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    })
   }
 
   // A file in public/ with the same path replaces the generated file in the build
@@ -280,7 +282,7 @@ function findHtmlFiles(dir) {
     .map((file) => {
       return path.join(dir, file)
     })
-    .sort()
+    .toSorted()
 }
 
 const MIME_TYPES = {
@@ -419,8 +421,12 @@ async function readAsset(url, context) {
  */
 async function readAssets(head, context, cache) {
   const read = (url) => {
-    if (!cache.has(url)) cache.set(url, readAsset(url, context))
-    return cache.get(url)
+    let asset = cache.get(url)
+    if (!asset) {
+      asset = readAsset(url, context)
+      cache.set(url, asset)
+    }
+    return asset
   }
 
   const image = head.meta["og:image"] ? await read(head.meta["og:image"]) : undefined
@@ -495,8 +501,14 @@ async function checkPages(context, logger) {
   const cache = new Map()
   let count = 0
 
-  for (const page of pages) {
-    const assets = await readAssets(page.head, context, cache)
+  const assetsOfPages = await Promise.all(
+    pages.map((page) => {
+      return readAssets(page.head, context, cache)
+    })
+  )
+
+  for (const [index, page] of pages.entries()) {
+    const assets = assetsOfPages[index]
     const checks = sortChecks([
       ...checkHead(page.head, options),
       ...checkAssets(page.head, assets, options),
@@ -542,6 +554,26 @@ function readBody(request) {
     })
     request.on("error", reject)
   })
+}
+
+/**
+ * Answers a check request of the dev toolbar app with the checks of the page as JSON.
+ *
+ * @param {import("node:http").IncomingMessage} request
+ * @param {import("node:http").ServerResponse} response
+ * @param {import("./integration").BuildContext} context
+ * @returns {Promise<void>}
+ */
+async function answerCheck(request, response, context) {
+  try {
+    const body = JSON.parse(await readBody(request))
+    const result = await checkDevPage(body, context)
+    response.setHeader("Content-Type", "application/json")
+    response.end(JSON.stringify(result))
+  } catch (error) {
+    response.statusCode = 500
+    response.end(JSON.stringify({ error: String(error) }))
+  }
 }
 
 /**
@@ -598,7 +630,7 @@ export default function metadata(options = {}) {
         try {
           validateCustomRules(options.rules?.custom)
         } catch (error) {
-          throw new Error(`${NAME} ${error instanceof Error ? error.message : error}`, {
+          throw new Error(`${NAME} ${error instanceof Error ? error.message : String(error)}`, {
             cause: error,
           })
         }
@@ -691,18 +723,12 @@ export default function metadata(options = {}) {
       "astro:server:setup": ({ server }) => {
         if (!debug.client) return
 
-        server.middlewares.use(async (request, response, next) => {
+        server.middlewares.use((request, response, next) => {
           const url = request.url?.split("?")[0] ?? ""
-          if (request.method !== "POST" || !url.endsWith(CHECK_PATH)) return next()
-
-          try {
-            const body = JSON.parse(await readBody(request))
-            const result = await checkDevPage(body, context)
-            response.setHeader("Content-Type", "application/json")
-            response.end(JSON.stringify(result))
-          } catch (error) {
-            response.statusCode = 500
-            response.end(JSON.stringify({ error: String(error) }))
+          if (request.method === "POST" && url.endsWith(CHECK_PATH)) {
+            void answerCheck(request, response, context)
+          } else {
+            next()
           }
         })
       },

@@ -16,8 +16,8 @@ const names = Object.keys(bots)
     const isUsageSignal = name.startsWith("__")
     return !isUsageSignal
   })
-  .sort((a, b) => {
-    return a.localeCompare(b, "en")
+  .toSorted((first, second) => {
+    return first.localeCompare(second, "en")
   })
   .filter((name) => {
     const caseless = name.toLowerCase()

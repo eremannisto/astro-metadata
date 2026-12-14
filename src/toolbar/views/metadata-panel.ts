@@ -51,7 +51,8 @@ export class MetadataPanel extends LitElement {
    * Changes the width while the user drags the left edge.
    */
   startResize(event: PointerEvent): void {
-    const handle = event.currentTarget as HTMLElement
+    const handle = event.currentTarget
+    if (!(handle instanceof HTMLElement)) return
     handle.setPointerCapture(event.pointerId)
     this.resizing = true
 
@@ -119,3 +120,9 @@ export class MetadataPanel extends LitElement {
 }
 
 define("astro-metadata-panel", MetadataPanel)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "astro-metadata-panel": MetadataPanel
+  }
+}

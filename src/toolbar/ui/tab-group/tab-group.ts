@@ -40,7 +40,8 @@ export class TabGroup extends LitElement {
   }
 
   onSlotChange(event: Event): void {
-    const slot = event.target as HTMLSlotElement
+    const slot = event.target
+    if (!(slot instanceof HTMLSlotElement)) return
     this.tabs = slot.assignedElements().filter((element): element is Tab => {
       return element.tagName.toLowerCase() === "astro-metadata-tab"
     })

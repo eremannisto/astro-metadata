@@ -9,7 +9,7 @@ export { LIMITS } from "./rules.js"
 
 const ORDER = ["error", "warning", "info"]
 
-const LEVELS = ["error", "warning", "info"]
+const LEVELS = new Set(["error", "warning", "info"])
 
 /**
  * Returns true for a rule that the `rules.ignore` option does not turn off.
@@ -39,7 +39,7 @@ export function validateCustomRules(custom) {
     const name = rule?.id ? `The custom rule "${rule.id}"` : "A custom rule"
     if (!rule?.id || typeof rule.id !== "string") throw new Error(`${name} has no \`id\`.`)
     if (ids.has(rule.id)) throw new Error(`${name} has the id of another rule.`)
-    if (!LEVELS.includes(rule.level)) {
+    if (!LEVELS.has(rule.level)) {
       throw new Error(`${name} needs a \`level\`: "error", "warning" or "info".`)
     }
     if (typeof rule.message !== "string" && typeof rule.message !== "function") {
@@ -68,7 +68,7 @@ function toRule(rule) {
         return typeof rule.message === "function" ? rule.message(head) : rule.message
       } catch (error) {
         // An error in a custom rule shows as its problem, and the other rules still run
-        return `The custom rule \`${rule.id}\` failed: ${error instanceof Error ? error.message : error}`
+        return `The custom rule \`${rule.id}\` failed: ${error instanceof Error ? error.message : String(error)}`
       }
     },
   }
@@ -81,8 +81,8 @@ function toRule(rule) {
  * @returns {import("./checks").Check[]}
  */
 export function sortChecks(checks) {
-  return checks.sort((a, b) => {
-    return ORDER.indexOf(a.level) - ORDER.indexOf(b.level)
+  return checks.toSorted((first, second) => {
+    return ORDER.indexOf(first.level) - ORDER.indexOf(second.level)
   })
 }
 

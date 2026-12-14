@@ -3,9 +3,9 @@ import { styleMap } from "lit/directives/style-map.js"
 
 import "../../ui/image/image.ts"
 
-import styles from "./discord.css?inline"
 import { truncate } from "./page.ts"
 import type { Platform } from "./platform.ts"
+import styles from "./discord.css?inline"
 
 // The lengths that Discord shows
 const TITLE_LENGTH = 256

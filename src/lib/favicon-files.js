@@ -80,8 +80,8 @@ export function resolveFaviconFiles(files, svg) {
       if (sizes.length === 0 || !valid) {
         throw new Error(`The sizes of "${path}" must be whole numbers from 1 to 256.`)
       }
-      const sorted = [...sizes].sort((a, b) => {
-        return a - b
+      const sorted = sizes.toSorted((first, second) => {
+        return first - second
       })
       return { path, type, use: "icon", sizes: sorted }
     }

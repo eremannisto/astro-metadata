@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest"
 
 import { defaultFaviconFiles, resolveFaviconFiles } from "../../src/lib/favicon-files.js"
 
+const defaultPaths = (svg: boolean) => {
+  return defaultFaviconFiles(svg).map((file) => {
+    return file.path
+  })
+}
+
 describe("defaultFaviconFiles", () => {
   it("adds favicon.svg only for an SVG source", () => {
-    const paths = (svg: boolean) => {
-      return defaultFaviconFiles(svg).map((file) => {
-        return file.path
-      })
-    }
-    expect(paths(true)).toEqual([
+    expect(defaultPaths(true)).toEqual([
       "/favicon.ico",
       "/favicon.svg",
       "/favicon-16.png",
@@ -18,7 +19,7 @@ describe("defaultFaviconFiles", () => {
       "/favicon-192.png",
       "/favicon-512.png",
     ])
-    expect(paths(false)).not.toContain("/favicon.svg")
+    expect(defaultPaths(false)).not.toContain("/favicon.svg")
   })
 })
 

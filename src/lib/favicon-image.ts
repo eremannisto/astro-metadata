@@ -30,7 +30,7 @@ async function renderPng(favicon: FaviconInfo, size: number): Promise<Buffer> {
   const density = favicon.svg ? Math.min(2400, Math.ceil((72 * size) / smallest)) : undefined
 
   return sharp(source, density ? { density } : {})
-    .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .resize(size, size, { fit: "contain", background: "transparent" })
     .png()
     .toBuffer()
 }

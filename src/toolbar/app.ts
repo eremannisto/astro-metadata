@@ -5,13 +5,12 @@ import { styleBadge } from "./toolbar-badge.ts"
 import "./views/metadata-panel.ts"
 
 import { checkPage, collect, summarize } from "./data.ts"
-import type { MetadataPanel } from "./views/metadata-panel.ts"
 
 export default defineToolbarApp({
   init(canvas, app) {
     styleBadge()
 
-    const panel = document.createElement("astro-metadata-panel") as MetadataPanel
+    const panel = document.createElement("astro-metadata-panel")
     canvas.append(panel)
     let open = false
 
@@ -36,7 +35,7 @@ export default defineToolbarApp({
 
     app.onToggled(({ state }) => {
       open = state
-      if (state) load()
+      if (state) void load()
     })
 
     panel.addEventListener("close", () => {
@@ -49,10 +48,10 @@ export default defineToolbarApp({
 
     // View transitions change the page without a full load
     document.addEventListener("astro:after-swap", () => {
-      updateBadge()
-      if (open) load()
+      void updateBadge()
+      if (open) void load()
     })
 
-    updateBadge()
+    void updateBadge()
   },
 })
