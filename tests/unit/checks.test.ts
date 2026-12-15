@@ -11,40 +11,7 @@ import {
 } from "../../src/lib/checks.js"
 import type { CustomRule } from "../../src/lib/checks.js"
 import { RULES } from "../../src/lib/rules.js"
-
-const GOOD = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Hello &amp; welcome</title>
-    <meta name="description" content="A page about &quot;things&quot; > stuff, with enough words to describe it.">
-    <link rel="canonical" href="https://example.com/hello">
-    <meta property="og:title" content="Hello">
-    <meta property="og:description" content="A page about things.">
-    <meta property="og:url" content="https://example.com/hello">
-    <meta property="og:image" content="https://example.com/og.jpg">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="A welcome sign">
-    <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" href="/favicon.ico">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <link rel="alternate" hreflang="en" href="https://example.com/hello">
-    <link rel="alternate" hreflang="fi" href="https://example.com/fi/hello">
-    <link rel="alternate" hreflang="x-default" href="https://example.com/hello">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script>
-  </head>
-  <body></body>
-</html>`
-
-/**
- * Returns the page with a part of the head replaced.
- */
-function change(from: string, to: string): string {
-  if (!GOOD.includes(from)) throw new Error(`Not in the page: ${from}`)
-  return GOOD.replace(from, to)
-}
+import { change, GOOD, sitePage } from "./lib/page.ts"
 
 function messages(html: string): string[] {
   return checkHead(parseHead(html)).map((check) => {
@@ -301,24 +268,13 @@ describe("checkAssets", () => {
   })
 })
 
-/**
- * Returns a built page with a title, a description, a canonical URL and hreflang links.
- */
-function page(path: string, title: string, hreflang: Record<string, string> = {}) {
-  const links = Object.entries(hreflang).map(([locale, href]) => {
-    return `<link rel="alternate" hreflang="${locale}" href="${href}">`
-  })
-  return {
-    path,
-    head: parseHead(
-      `<head><title>${title}</title><meta name="description" content="Same"><link rel="canonical" href="https://example.com${path}">${links.join("")}</head>`
-    ),
-  }
-}
-
 describe("checkSite", () => {
   it("finds the same title and description on more pages", () => {
-    const problems = checkSite([page("/a", "Same"), page("/b", "Same"), page("/c", "Other")])
+    const problems = checkSite([
+      sitePage("/a", "Same"),
+      sitePage("/b", "Same"),
+      sitePage("/c", "Other"),
+    ])
     expect(
       problems.get("/a")?.map((check) => {
         return check.message
@@ -337,7 +293,7 @@ describe("checkSite", () => {
   it("does not count the versions of a page in other locales as the same title", () => {
     const links = { en: "https://example.com/en/david", fi: "https://example.com/fi/david" }
     const problems = checkSite(
-      [page("/en/david", "David", links), page("/fi/david", "David", links)],
+      [sitePage("/en/david", "David", links), sitePage("/fi/david", "David", links)],
       {
         ignore: ["description-not-unique"],
       }
@@ -347,8 +303,8 @@ describe("checkSite", () => {
 
   it("finds a canonical URL that is not the URL of the page", () => {
     const options = { ignore: ["description-not-unique"] }
-    const about = { ...page("/about", "About"), url: "https://example.com/about/" }
-    const blog = { ...page("/about", "Blog"), path: "/blog", url: "https://example.com/blog" }
+    const about = { ...sitePage("/about", "About"), url: "https://example.com/about/" }
+    const blog = { ...sitePage("/about", "Blog"), path: "/blog", url: "https://example.com/blog" }
     const problems = checkSite([about, blog], options)
     expect(problems.has("/about")).toBe(false)
     expect(
@@ -361,7 +317,7 @@ describe("checkSite", () => {
   })
 
   it("skips the canonical check without the page URL", () => {
-    const problems = checkSite([{ ...page("/about", "About"), path: "/blog" }], {
+    const problems = checkSite([{ ...sitePage("/about", "About"), path: "/blog" }], {
       ignore: ["description-not-unique"],
     })
     expect(problems.size).toBe(0)
@@ -370,8 +326,8 @@ describe("checkSite", () => {
   it("finds hreflang links that do not link back", () => {
     const problems = checkSite(
       [
-        page("/en", "English", { en: "https://example.com/en", fi: "https://example.com/fi" }),
-        page("/fi", "Suomi", { fi: "https://example.com/fi" }),
+        sitePage("/en", "English", { en: "https://example.com/en", fi: "https://example.com/fi" }),
+        sitePage("/fi", "Suomi", { fi: "https://example.com/fi" }),
       ],
       { ignore: ["description-not-unique"] }
     )

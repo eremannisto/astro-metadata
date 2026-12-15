@@ -1,19 +1,5 @@
 // Plain JavaScript: the integration runs in Node, which does not strip types in node_modules.
-//
-// The rules of the metadata checks. The build and the dev toolbar app use the same rules.
-// To add a rule, add an object to the list below:
-//
-//   {
-//     id: "og-title-missing",       // a short, unique name: users turn it off with `rules`
-//     field: "og:title",            // the tag of the problem: the toolbar app shows its row
-//     level: "warning",             // "error", "warning" or "info"
-//     indexed: true,                // optional: skip the rule on a noindex page
-//     check(head) {                 // returns the message of a problem, or undefined
-//       if (!head.meta["og:title"]) return "The page has no `og:title`."
-//     },
-//   }
-//
-// Text between backticks shows as code in the dev toolbar app.
+// The build and the dev toolbar app use the same rules. The types in rules.d.ts describe a rule.
 
 import { findLink, findLinks, isAbsolute, trimSlash } from "./head.js"
 
@@ -184,8 +170,6 @@ function codeList(names) {
 
 /** @type {import("./rules").Rule[]} */
 export const RULES = [
-  // The document
-
   {
     id: "title-missing",
     field: "title",
@@ -297,8 +281,6 @@ export const RULES = [
     },
   },
 
-  // Structured data
-
   {
     id: "json-ld-invalid",
     field: "json-ld",
@@ -380,8 +362,6 @@ export const RULES = [
       }
     },
   },
-
-  // Search engines
 
   {
     id: "noindex",
@@ -467,8 +447,6 @@ export const RULES = [
       }
     },
   },
-
-  // Social sites
 
   {
     id: "og-title-missing",
@@ -635,8 +613,6 @@ export const RULES = [
       }
     },
   },
-
-  // Locales
 
   {
     id: "hreflang-x-default",

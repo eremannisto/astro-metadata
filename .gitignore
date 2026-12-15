@@ -26,3 +26,6 @@ pnpm-debug.log*
 
 # Test results
 tests/e2e/results/
+# Coverage report
+coverage/
+playwright-report/

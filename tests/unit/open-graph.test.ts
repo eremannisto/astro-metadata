@@ -27,10 +27,17 @@ describe("openGraphLocale", () => {
     expect(openGraphLocale("und")).toBeUndefined()
   })
 
-  it("returns only the language_COUNTRY format", () => {
-    for (const locale of ["fi", "en", "en-GB", "zh-Hant", "sr-Latn", "pt-BR", "es-419", "nb"]) {
-      expect(openGraphLocale(locale)).toMatch(/^[a-z]{2}_[A-Z]{2}$/)
-    }
+  it.each([
+    ["fi", "fi_FI"],
+    ["en", "en_US"],
+    ["en-GB", "en_GB"],
+    ["zh-Hant", "zh_TW"],
+    ["sr-Latn", "sr_RS"],
+    ["pt-BR", "pt_BR"],
+    ["es-419", "es_ES"],
+    ["nb", "nb_NO"],
+  ])("returns the language_COUNTRY format for %s: %s", (locale, expected) => {
+    expect(openGraphLocale(locale)).toBe(expected)
   })
 
   it("returns undefined for a value that is not a locale", () => {

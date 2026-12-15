@@ -248,7 +248,6 @@ async function resolveFavicon(root, publicDir, options, logger) {
     })
   }
 
-  // A file in public/ with the same path replaces the generated file in the build
   for (const file of files) {
     if (fs.existsSync(fileURLToPath(new URL(`.${file.path}`, publicDir)))) {
       logger.warn(
@@ -270,17 +269,17 @@ async function resolveFavicon(root, publicDir, options, logger) {
 /**
  * Returns the paths of all HTML files in a directory and its subdirectories.
  *
- * @param {string} dir
+ * @param {string} directory
  * @returns {string[]}
  */
-function findHtmlFiles(dir) {
+function findHtmlFiles(directory) {
   return fs
-    .readdirSync(dir, { recursive: true, encoding: "utf-8" })
+    .readdirSync(directory, { recursive: true, encoding: "utf-8" })
     .filter((file) => {
       return file.endsWith(".html")
     })
     .map((file) => {
-      return path.join(dir, file)
+      return path.join(directory, file)
     })
     .toSorted()
 }
@@ -308,12 +307,12 @@ function findOwnRobotsTxt(config) {
   const publicFile = fileURLToPath(new URL("./robots.txt", config.publicDir))
   if (fs.existsSync(publicFile)) return path.relative(root, publicFile)
 
-  const pagesDir = fileURLToPath(new URL("./pages/", config.srcDir))
-  if (!fs.existsSync(pagesDir)) return undefined
-  const endpoint = fs.readdirSync(pagesDir).find((file) => {
+  const pagesDirectory = fileURLToPath(new URL("./pages/", config.srcDir))
+  if (!fs.existsSync(pagesDirectory)) return undefined
+  const endpoint = fs.readdirSync(pagesDirectory).find((file) => {
     return /^robots\.txt\.(js|mjs|ts|mts)$/.test(file)
   })
-  return endpoint ? path.relative(root, path.join(pagesDir, endpoint)) : undefined
+  return endpoint ? path.relative(root, path.join(pagesDirectory, endpoint)) : undefined
 }
 
 /**
@@ -659,7 +658,6 @@ export default function metadata(options = {}) {
           if (options[key] !== undefined) runtime[key] = options[key]
         }
 
-        // <Metadata> reads the locale, the page URL and the hreflang links from the i18n setup
         const adapter = i18nAdapter(config, logger)
 
         // The config is plain data, so it goes to the components as a build-time constant
@@ -679,7 +677,6 @@ export default function metadata(options = {}) {
           },
         })
 
-        // A manifest object: one manifest file for each locale of its texts
         if (typeof options.manifest === "object") {
           injectRoute({
             pattern: "/[...lang]/manifest.webmanifest",

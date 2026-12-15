@@ -1,7 +1,6 @@
 ---
 import { getConfig, localize } from "../lib/config.ts"
 import {
-  isoDate,
   pageCanonical,
   pageDescription,
   pageHreflang,
@@ -10,6 +9,7 @@ import {
   pageOpenGraphLocales,
 } from "../lib/page.ts"
 import type { MetadataProps } from "../lib/page.ts"
+import { isoDate } from "../lib/schema.ts"
 import { url } from "../lib/url.ts"
 
 type Keys =
