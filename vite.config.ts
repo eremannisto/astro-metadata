@@ -47,6 +47,7 @@ export default defineConfig({
       "no-underscore-dangle": ["error", { allow: ["__ASTRO_METADATA__"] }],
       "oxc/no-map-spread": "off",
       "unicorn/no-array-reverse": "off",
+      "unicorn/no-array-sort": "off",
     },
     overrides: [
       {
@@ -54,7 +55,13 @@ export default defineConfig({
         rules: { "typescript/consistent-return": "off" },
       },
       {
-        files: ["src/toolbar/**"],
+        files: [
+          "src/toolbar/ui/code-block/code-block.ts",
+          "src/toolbar/ui/image/image.ts",
+          "src/toolbar/ui/section/section.ts",
+          "src/toolbar/ui/tab-group/tab-group.ts",
+          "src/toolbar/views/metadata-panel.ts",
+        ],
         rules: { "typescript/unbound-method": "off" },
       },
       {
@@ -66,11 +73,8 @@ export default defineConfig({
         rules: { "no-await-in-loop": "off" },
       },
       {
-        files: ["tests/**"],
-        rules: {
-          "no-await-in-loop": "off",
-          "typescript/no-unsafe-type-assertion": "off",
-        },
+        files: ["tests/unit/checks.test.ts", "tests/unit/lib/project.ts"],
+        rules: { "typescript/no-unsafe-type-assertion": "off" },
       },
     ],
     options: {

@@ -64,22 +64,34 @@ describe("resolveFaviconFiles", () => {
     expect(files[1].sizes).toEqual([16])
   })
 
-  it("rejects files that the package can not generate", () => {
-    const cases: [Parameters<typeof resolveFaviconFiles>[0], boolean, string][] = [
-      [[{ path: "favicon.ico" }], false, 'must start with "/"'],
-      [[{ path: "/favicon.ico" }, { path: "/favicon.ico" }], false, "two times"],
-      [[{ path: "/favicon.webp", size: 32 }], false, "must be an .ico, .png or .svg file"],
-      [[{ path: "/favicon.svg" }], false, "needs an SVG source"],
-      [[{ path: "/favicon.svg", size: 32 }], true, "has no size"],
-      [[{ path: "/favicon.ico", sizes: [512] }], false, "from 1 to 256"],
-      [[{ path: "/favicon.ico", size: 16, sizes: [32] }], false, '"size" and "sizes"'],
-      [[{ path: "/favicon-96.png" }], false, 'needs a "size"'],
-      [[{ path: "/favicon-96.png", sizes: [96] }], false, 'use "size", not "sizes"'],
-    ]
-    for (const [files, svg, message] of cases) {
-      expect(() => {
-        return resolveFaviconFiles(files, svg)
-      }).toThrow(message)
-    }
+  it.each<[string, Parameters<typeof resolveFaviconFiles>[0], boolean, string]>([
+    ["a path without a slash", [{ path: "favicon.ico" }], false, 'must start with "/"'],
+    ["a path two times", [{ path: "/favicon.ico" }, { path: "/favicon.ico" }], false, "two times"],
+    [
+      "a WebP file",
+      [{ path: "/favicon.webp", size: 32 }],
+      false,
+      "must be an .ico, .png or .svg file",
+    ],
+    ["an SVG file without an SVG source", [{ path: "/favicon.svg" }], false, "needs an SVG source"],
+    ["an SVG file with a size", [{ path: "/favicon.svg", size: 32 }], true, "has no size"],
+    ["an ICO size over 256", [{ path: "/favicon.ico", sizes: [512] }], false, "from 1 to 256"],
+    [
+      "an ICO file with size and sizes",
+      [{ path: "/favicon.ico", size: 16, sizes: [32] }],
+      false,
+      '"size" and "sizes"',
+    ],
+    ["a PNG file without a size", [{ path: "/favicon-96.png" }], false, 'needs a "size"'],
+    [
+      "a PNG file with sizes",
+      [{ path: "/favicon-96.png", sizes: [96] }],
+      false,
+      'use "size", not "sizes"',
+    ],
+  ])("rejects %s", (_, files, svg, message) => {
+    expect(() => {
+      return resolveFaviconFiles(files, svg)
+    }).toThrow(message)
   })
 })
