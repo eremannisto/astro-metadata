@@ -77,7 +77,7 @@ export type SchemaPage = {
 /**
  * Returns a date as an ISO 8601 text. A text stays unchanged.
  */
-function isoDate(value: Date | string | undefined): string | undefined {
+export function isoDate(value: Date | string | undefined): string | undefined {
   if (value === undefined || typeof value === "string") return value
   return value.toISOString()
 }

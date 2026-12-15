@@ -156,10 +156,3 @@ export function pageOpenGraphLocales(
 export function pageAuthors(props: MetadataProps): SchemaAuthor[] {
   return props.author === undefined ? [] : [props.author].flat()
 }
-
-/**
- * Returns a date as an ISO 8601 text. A text stays unchanged.
- */
-export function isoDate(value: Date | string): string {
-  return typeof value === "string" ? value : value.toISOString()
-}

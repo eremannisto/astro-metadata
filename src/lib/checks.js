@@ -81,7 +81,7 @@ function toRule(rule) {
  * @returns {import("./checks").Check[]}
  */
 export function sortChecks(checks) {
-  return checks.toSorted((first, second) => {
+  return [...checks].sort((first, second) => {
     return ORDER.indexOf(first.level) - ORDER.indexOf(second.level)
   })
 }

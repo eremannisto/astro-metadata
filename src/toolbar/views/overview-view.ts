@@ -83,7 +83,7 @@ function iconFiles(data: PageMetadata): IconFile[] {
     })
   }
 
-  return files.toSorted((first, second) => {
+  return [...files].sort((first, second) => {
     return sizeOf(first) - sizeOf(second)
   })
 }
