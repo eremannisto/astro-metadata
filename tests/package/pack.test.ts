@@ -32,6 +32,18 @@ function readManifest(folder: string): { version: string; packageManager?: strin
 }
 
 /**
+ * Returns the environment without the npm config of the parent command.
+ * For example, `npm publish --dry-run` sets `npm_config_dry_run`, and then `pnpm pack` writes no tarball.
+ */
+function packageManagerEnvironment(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => {
+      return !name.toLowerCase().startsWith("npm_config_")
+    })
+  )
+}
+
+/**
  * Returns a file of the build output of the project.
  */
 function built(file: string): string {
@@ -39,7 +51,10 @@ function built(file: string): string {
 }
 
 beforeAll(async () => {
-  await run("pnpm", ["pack", "--pack-destination", work], { cwd: ROOT })
+  await run("pnpm", ["pack", "--pack-destination", work], {
+    cwd: ROOT,
+    env: packageManagerEnvironment(),
+  })
   const tarball = fs.readdirSync(work).find((file) => {
     return file.endsWith(".tgz")
   })
@@ -63,7 +78,10 @@ beforeAll(async () => {
   }
   fs.writeFileSync(path.join(project, "package.json"), JSON.stringify(manifest, null, 2))
 
-  await run("pnpm", ["install", "--ignore-workspace", "--prefer-offline"], { cwd: project })
+  await run("pnpm", ["install", "--ignore-workspace", "--prefer-offline"], {
+    cwd: project,
+    env: packageManagerEnvironment(),
+  })
   const result = await run("pnpm", ["exec", "astro", "build"], {
     cwd: project,
     env: astroEnvironment(),
