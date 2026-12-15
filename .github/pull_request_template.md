@@ -10,6 +10,5 @@
 ## Checklist
 
 - [ ] `pnpm lint` passes
-- [ ] `pnpm test:unit` passes
-- [ ] `pnpm test:e2e` passes
+- [ ] `pnpm test` passes
 - [ ] `README` updated if needed
