@@ -1,0 +1,26 @@
+---
+import { Metadata } from "@mannisto/astro-metadata/components"
+
+import { Locale } from "../lib/locale.ts"
+
+type Props = {
+  title: string
+  /** True to give `<Metadata>` the language tag of the locale, not its code. */
+  tag?: boolean
+}
+
+const { title, tag = false } = Astro.props
+const { code, lang, path } = Locale.use(Astro)
+---
+
+<html lang={lang}>
+  <head>
+    <Metadata
+      title={title}
+      locale={tag ? lang : code}
+      canonical={path}
+      hreflang={Locale.hreflang(Astro.url, Astro.site)}
+    />
+  </head>
+  <body></body>
+</html>

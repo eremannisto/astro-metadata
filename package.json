@@ -1,6 +1,6 @@
 {
   "name": "@mannisto/astro-metadata",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "description": "Astro components and an integration for page metadata, favicons, the web app manifest and structured data, with a dev toolbar app that checks pages.",
   "keywords": [
     "astro",
@@ -27,6 +27,7 @@
     "./components": "./src/components/index.ts"
   },
   "files": [
+    "CHANGELOG.md",
     "src"
   ],
   "scripts": {
@@ -52,14 +53,14 @@
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "^0.5.3",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
-    "astro": "^7.5.1",
-    "es-check": "^9.9.2",
+    "astro": "^7.5.8",
+    "es-check": "^9.10.0",
     "sharp": "^0.35.6",
-    "typescript": "^6.0.3",
-    "vite-plus": "^1.10.0",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.32.1"

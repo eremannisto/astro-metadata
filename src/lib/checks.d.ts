@@ -31,7 +31,7 @@ export type Check = {
  * }
  */
 export type CustomRule = {
-  /** A short, unique name. `rules.ignore` turns the rule off with this id. */
+  /** A short, unique name. `checks.ignoreRules` turns the rule off with this id. */
   id: string
   level: "error" | "warning" | "info"
   /** The message of the problem. Text between backticks shows as code in the dev toolbar app. */
@@ -44,11 +44,12 @@ export type CustomRule = {
   indexed?: boolean
 }
 
-export type CheckOptions = {
+/** The options of the `checks` option that the rules use. */
+export type RuleOptions = {
   /** The ids of the rules to turn off, e.g. ["description-short"]. */
-  ignore?: string[]
+  ignoreRules?: string[]
   /** Your own rules. */
-  custom?: CustomRule[]
+  rules?: CustomRule[]
 }
 
 export declare function validateCustomRules(custom: CustomRule[] | undefined): void
@@ -59,12 +60,25 @@ export declare function sortChecks(checks: Check[]): Check[]
 
 export declare function isNoindex(head: HeadData): boolean
 
-export declare function checkHead(head: HeadData, options?: CheckOptions): Check[]
+export declare function checkHead(head: HeadData, options?: RuleOptions): Check[]
 
 export declare function checkAssets(
   head: HeadData,
   assets: PageAssets,
-  options?: CheckOptions
+  options?: RuleOptions
 ): Check[]
 
-export declare function checkSite(pages: SitePage[], options?: CheckOptions): Map<string, Check[]>
+export declare function checkSite(pages: SitePage[], options?: RuleOptions): Map<string, Check[]>
+
+/** The values that the build checks need. */
+export type BuildContext = {
+  /** The output directory of the build. */
+  dir: string
+  root?: URL
+  site?: string
+  base: string
+  /** The pages without checks, the rules to turn off, and the custom rules. */
+  checks: RuleOptions & { ignorePages?: string[] }
+  /** sharp, for the size of the images. Without sharp, the checks skip the size. */
+  sharp?: (file: string) => { metadata(): Promise<{ width?: number; height?: number }> }
+}

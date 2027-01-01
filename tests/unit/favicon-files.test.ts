@@ -13,8 +13,6 @@ describe("defaultFaviconFiles", () => {
     expect(defaultPaths(true)).toEqual([
       "/favicon.ico",
       "/favicon.svg",
-      "/favicon-16.png",
-      "/favicon-32.png",
       "/apple-touch-icon.png",
       "/favicon-192.png",
       "/favicon-512.png",
@@ -28,8 +26,6 @@ describe("resolveFaviconFiles", () => {
     expect(resolveFaviconFiles(defaultFaviconFiles(true), true)).toEqual([
       { path: "/favicon.ico", type: "ico", use: "icon", sizes: [16, 32] },
       { path: "/favicon.svg", type: "svg", use: "icon", sizes: [] },
-      { path: "/favicon-16.png", type: "png", use: "icon", sizes: [16] },
-      { path: "/favicon-32.png", type: "png", use: "icon", sizes: [32] },
       { path: "/apple-touch-icon.png", type: "png", use: "apple", sizes: [180] },
       { path: "/favicon-192.png", type: "png", use: "manifest", sizes: [192] },
       { path: "/favicon-512.png", type: "png", use: "manifest", sizes: [512] },

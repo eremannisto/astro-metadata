@@ -79,13 +79,22 @@ describe("pageUrl", () => {
     expect(pageUrl("/blog")).toBe("https://example.com/blog")
   })
 
-  it("keeps the root, files, queries and absolute URLs unchanged", () => {
+  it("keeps the root, files and absolute URLs unchanged", () => {
     vi.stubEnv("SITE", "https://example.com")
     setConfig({ trailingSlash: "always", buildFormat: "directory" })
     expect(pageUrl("/")).toBe("https://example.com/")
+    expect(pageUrl("/?page=2")).toBe("https://example.com/?page=2")
     expect(pageUrl("/feed.xml")).toBe("https://example.com/feed.xml")
-    expect(pageUrl("/blog?page=2")).toBe("https://example.com/blog?page=2")
     expect(pageUrl("https://other.com/a")).toBe("https://other.com/a")
+  })
+
+  it("changes only the path part of a path with a query or a hash", () => {
+    vi.stubEnv("SITE", "https://example.com")
+    setConfig({ trailingSlash: "always", buildFormat: "directory" })
+    expect(pageUrl("/blog?page=2")).toBe("https://example.com/blog/?page=2")
+    expect(pageUrl("/blog#top")).toBe("https://example.com/blog/#top")
+    setConfig({ trailingSlash: "never", buildFormat: "directory" })
+    expect(pageUrl("/blog/?page=2#top")).toBe("https://example.com/blog?page=2#top")
   })
 
   it("keeps the path unchanged without the integration", () => {

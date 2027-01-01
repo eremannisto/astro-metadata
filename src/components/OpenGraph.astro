@@ -1,13 +1,6 @@
 ---
 import { getConfig, localize } from "../lib/config.ts"
-import {
-  pageCanonical,
-  pageDescription,
-  pageHreflang,
-  pageImage,
-  pageLocale,
-  pageOpenGraphLocales,
-} from "../lib/page.ts"
+import { Page } from "../lib/page.ts"
 import type { MetadataProps } from "../lib/page.ts"
 import { isoDate } from "../lib/schema.ts"
 import { url } from "../lib/url.ts"
@@ -26,11 +19,16 @@ type Keys =
 export type Props = Pick<MetadataProps, Keys>
 
 const props = Astro.props
-const locale = pageLocale(Astro, props)
+const locale = Page.locale(Astro, props)
 const siteName = localize(getConfig().siteName, locale)
-const description = pageDescription(props, locale)
-const image = pageImage(props, locale)
-const locales = pageOpenGraphLocales(locale, pageHreflang(Astro, props))
+const description = Page.description(props, locale)
+const image = Page.image(props, locale)
+const canonical = Page.canonical(Astro, props)
+const locales = Page.openGraphLocales(
+  locale,
+  Page.hreflang(Astro, props),
+  Page.address(Astro, props)
+)
 const article = props.type === "article"
 
 // Social cards show the page title without the template: og:site_name has the site name
@@ -39,7 +37,7 @@ const title = props.title ?? siteName
 
 {title && <meta property="og:title" content={title} />}
 {description && <meta property="og:description" content={description} />}
-<meta property="og:url" content={pageCanonical(Astro, props)} />
+{canonical && <meta property="og:url" content={canonical} />}
 <meta property="og:type" content={props.type ?? "website"} />
 {siteName && <meta property="og:site_name" content={siteName} />}
 {locales.locale && <meta property="og:locale" content={locales.locale} />}
@@ -49,6 +47,7 @@ const title = props.title ?? siteName
 {image && (
   <>
     <meta property="og:image" content={url(image.url)} />
+    {image.type && <meta property="og:image:type" content={image.type} />}
     {image.alt && <meta property="og:image:alt" content={image.alt} />}
     {image.width && <meta property="og:image:width" content={String(image.width)} />}
     {image.height && <meta property="og:image:height" content={String(image.height)} />}

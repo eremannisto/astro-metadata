@@ -13,7 +13,7 @@ async function bodyOf(response: Response): Promise<Buffer> {
 describe("generated files in dev", () => {
   it.each([
     ["/favicon.ico", "image/x-icon"],
-    ["/favicon-32.png", "image/png"],
+    ["/favicon-192.png", "image/png"],
     ["/apple-touch-icon.png", "image/png"],
     ["/favicon.svg", "image/svg+xml"],
     ["/manifest.webmanifest", "application/manifest+json"],

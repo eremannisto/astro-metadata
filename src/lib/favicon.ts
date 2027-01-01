@@ -21,11 +21,6 @@ export type FaviconInfo = {
 }
 
 /**
- * The favicon config: the `favicon` option after the checks.
- */
-export type FaviconConfig = Omit<FaviconInfo, "sharp">
-
-/**
  * An icon entry for the `icons` field of a web app manifest.
  */
 export type ManifestIcon = {
@@ -71,25 +66,9 @@ function linkOrder(file: ResolvedFaviconFile): number {
 
 /**
  * The favicons that the `favicon` option of the integration generates.
- * Without the option, the lists are empty and `config` is undefined.
+ * Without the option, the lists are empty.
  */
 export const Favicon = {
-  /**
-   * Returns the favicon config: the source, the background color and the files.
-   */
-  get config(): FaviconConfig | undefined {
-    const favicon = getConfig().favicon
-    if (!favicon) return undefined
-
-    return {
-      source: favicon.source,
-      background: favicon.background,
-      svg: favicon.svg,
-      hash: favicon.hash,
-      files: favicon.files,
-    }
-  },
-
   /**
    * Returns the generated files, with their formats, sizes and uses.
    */
@@ -147,7 +126,7 @@ export const Favicon = {
    *
    * @example
    * // src/pages/manifest.webmanifest.ts
-   * export const GET = () => Response.json({ name: "My Site", icons: Favicon.icons() })
+   * export const GET = () => Response.json({ name: "My Site", icons: Site.icons() })
    */
   icons(): ManifestIcon[] {
     return Favicon.files
@@ -164,7 +143,7 @@ export const Favicon = {
    * Generates a favicon file of the config. Returns a 404 response for a path that
    * is not in the config.
    *
-   * @param path - The path of the file, e.g. "/favicon-32.png".
+   * @param path - The path of the file, for example "/favicon-192.png".
    */
   async generate(path: string): Promise<Response> {
     // Loaded only here: the image code needs Node and sharp

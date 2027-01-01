@@ -1,0 +1,20 @@
+---
+import { Metadata } from "@mannisto/astro-metadata/components"
+---
+
+<html lang="en">
+  <head>
+    <Metadata
+      title="Home"
+      canonical="https://example.com/"
+      hreflang={
+        [
+          { hreflang: "en", href: "/" },
+          { hreflang: "fi", href: "/fi" },
+          { hreflang: "x-default", href: "/" },
+        ] as const
+      }
+    />
+  </head>
+  <body></body>
+</html>

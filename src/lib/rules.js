@@ -114,11 +114,15 @@ function findPlaceholder(values) {
 const REQUIRED_FIELDS = {
   BreadcrumbList: ["itemListElement"],
   Event: ["name", "startDate", "location"],
-  FAQPage: ["mainEntity"],
   JobPosting: ["title", "datePosted", "description", "hiringOrganization"],
   Product: ["name"],
   Recipe: ["name", "image"],
   Review: ["itemReviewed", "author"],
+}
+
+/** The types that also need one field of a list for a rich result. */
+const ONE_OF_FIELDS = {
+  Product: ["offers", "review", "aggregateRating"],
 }
 
 // The fields that Google recommends for an article
@@ -158,14 +162,41 @@ function typesOf(item) {
  * Returns "`a`" or "`a` and `b`" or "`a`, `b` and `c`".
  *
  * @param {string[]} names
+ * @param {"and" | "or"} [word] - The word before the last name.
  * @returns {string}
  */
-function codeList(names) {
+function codeList(names, word = "and") {
   const codes = names.map((name) => {
     return `\`${name}\``
   })
   if (codes.length === 1) return codes[0]
-  return `${codes.slice(0, -1).join(", ")} and ${codes[codes.length - 1]}`
+  return `${codes.slice(0, -1).join(", ")} ${word} ${codes[codes.length - 1]}`
+}
+
+/**
+ * Returns the message of a structured data item without the fields of a rich result,
+ * or undefined.
+ *
+ * @param {Record<string, unknown>} item
+ * @param {string} type - A type of the item, for example "Product".
+ * @returns {string | undefined}
+ */
+function richResultProblem(item, type) {
+  const missing = (REQUIRED_FIELDS[type] ?? []).filter((field) => {
+    return item[field] === undefined
+  })
+  if (missing.length > 0) {
+    return `The \`${type}\` structured data has no ${codeList(missing)}. Google shows no rich result.`
+  }
+
+  const choices = ONE_OF_FIELDS[type] ?? []
+  const hasChoice = choices.some((field) => {
+    return item[field] !== undefined
+  })
+  if (choices.length > 0 && !hasChoice) {
+    return `The \`${type}\` structured data needs ${codeList(choices, "or")}. Google shows no rich result.`
+  }
+  return undefined
 }
 
 /** @type {import("./rules").Rule[]} */
@@ -312,12 +343,8 @@ export const RULES = [
     check(head) {
       for (const item of schemaItems(head)) {
         for (const type of typesOf(item)) {
-          const missing = (REQUIRED_FIELDS[type] ?? []).filter((field) => {
-            return item[field] === undefined
-          })
-          if (missing.length > 0) {
-            return `The \`${type}\` structured data has no ${codeList(missing)}. Google shows no rich result.`
-          }
+          const problem = richResultProblem(item, type)
+          if (problem) return problem
         }
       }
     },
@@ -689,30 +716,32 @@ function indexedPages(pages) {
 }
 
 /**
- * Returns true for a page with an hreflang link to the canonical URL of another page.
+ * Returns the versions of each page in other locales: the pages with an hreflang link to
+ * the canonical URL of the page, and the pages that the hreflang links of the page go to.
  *
- * @param {import("./rules").SitePage} page
- * @param {import("./rules").SitePage} other
- * @returns {boolean}
+ * @param {import("./rules").SitePage[]} pages
+ * @returns {Map<import("./rules").SitePage, Set<import("./rules").SitePage>>}
  */
-function linksTo(page, other) {
-  const url = findLink(other.head, "canonical")
-  if (!url) return false
-  return hreflangLinks(page.head).some((link) => {
-    return link.href === url
-  })
-}
+function localeVersions(pages) {
+  /** @type {Map<string, import("./rules").SitePage>} */
+  const byUrl = new Map()
+  /** @type {Map<import("./rules").SitePage, Set<import("./rules").SitePage>>} */
+  const versions = new Map()
+  for (const page of pages) {
+    const canonical = findLink(page.head, "canonical")
+    if (canonical) byUrl.set(canonical, page)
+    versions.set(page, new Set())
+  }
 
-/**
- * Returns true for two pages that are versions of one page in other locales:
- * one of the pages has an hreflang link to the other.
- *
- * @param {import("./rules").SitePage} page
- * @param {import("./rules").SitePage} other
- * @returns {boolean}
- */
-function isLocaleVersion(page, other) {
-  return linksTo(page, other) || linksTo(other, page)
+  for (const page of pages) {
+    for (const link of hreflangLinks(page.head)) {
+      const other = byUrl.get(link.href)
+      if (!other || other === page) continue
+      versions.get(page)?.add(other)
+      versions.get(other)?.add(page)
+    }
+  }
+  return versions
 }
 
 /**
@@ -730,23 +759,36 @@ function duplicates(pages, valueOf, name) {
   const groups = new Map()
   for (const page of indexedPages(pages)) {
     const value = valueOf(page)
-    if (value) groups.set(value, [...(groups.get(value) ?? []), page])
+    if (!value) continue
+    const group = groups.get(value)
+    if (group) group.push(page)
+    else groups.set(value, [page])
   }
 
-  return [...groups.values()].flatMap((group) => {
-    return group.flatMap((page) => {
-      const others = group.filter((other) => {
-        return other !== page && !isLocaleVersion(page, other)
-      })
-      if (others.length === 0) return []
+  const versions = localeVersions(pages)
+  /** @type {import("./rules").SiteProblem[]} */
+  const problems = []
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
 
+    const members = new Set(group)
+    for (const page of group) {
+      const own = versions.get(page) ?? new Set()
+      const first = group.find((other) => {
+        return other !== page && !own.has(other)
+      })
+      if (!first) continue
+
+      const versionsInGroup = [...own].filter((other) => {
+        return members.has(other)
+      }).length
+      const others = group.length - 1 - versionsInGroup
       const list =
-        others.length === 1
-          ? others[0].path
-          : `${others[0].path} and ${count(others.length - 1, "other page")}`
-      return [{ path: page.path, message: `The ${name} is the same as on ${list}.` }]
-    })
-  })
+        others === 1 ? first.path : `${first.path} and ${count(others - 1, "other page")}`
+      problems.push({ path: page.path, message: `The ${name} is the same as on ${list}.` })
+    }
+  }
+  return problems
 }
 
 /**

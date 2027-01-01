@@ -12,18 +12,18 @@ const ORDER = ["error", "warning", "info"]
 const LEVELS = new Set(["error", "warning", "info"])
 
 /**
- * Returns true for a rule that the `rules.ignore` option does not turn off.
+ * Returns true for a rule that the `checks.ignoreRules` option does not turn off.
  *
  * @param {{ id: string }} rule
- * @param {import("./checks").CheckOptions} options
+ * @param {import("./checks").RuleOptions} options
  * @returns {boolean}
  */
 function isOn(rule, options) {
-  return !options.ignore?.includes(rule.id)
+  return !options.ignoreRules?.includes(rule.id)
 }
 
 /**
- * Checks the custom rules of the `rules.custom` option.
+ * Checks the custom rules of the `checks.rules` option.
  *
  * @param {import("./checks").CustomRule[] | undefined} custom
  * @throws {Error} For a rule without an id, a message, a valid level or a check function,
@@ -64,7 +64,12 @@ function toRule(rule) {
     indexed: rule.indexed,
     check(head) {
       try {
-        if (!rule.check(head)) return undefined
+        const result = rule.check(head)
+        if (result instanceof Promise) {
+          result.catch(() => undefined)
+          return `The custom rule \`${rule.id}\` returned a promise. The \`check\` function must return true or false.`
+        }
+        if (!result) return undefined
         return typeof rule.message === "function" ? rule.message(head) : rule.message
       } catch (error) {
         // An error in a custom rule shows as its problem, and the other rules still run
@@ -97,7 +102,7 @@ export function isNoindex(head) {
 }
 
 /**
- * Returns true for a page path that matches a pattern of the `ignore` option.
+ * Returns true for a page path that matches a pattern of the `checks.ignorePages` option.
  * In a pattern, `*` matches one part of the path and `**` matches any number of parts.
  *
  * @example isIgnored("/drafts/hello/", ["/drafts/**"]) // true
@@ -124,7 +129,7 @@ export function isIgnored(path, patterns) {
  * Checks the head of a page with the rules in `rules.js`.
  *
  * @param {import("./head").HeadData} head - The metadata from `parseHead`.
- * @param {import("./checks").CheckOptions} [options]
+ * @param {import("./checks").RuleOptions} [options]
  * @returns {import("./checks").Check[]} The problems, errors first.
  */
 export function checkHead(head, options = {}) {
@@ -132,7 +137,7 @@ export function checkHead(head, options = {}) {
 
   /** @type {import("./checks").Check[]} */
   const checks = []
-  const custom = (options.custom ?? []).map(toRule)
+  const custom = (options.rules ?? []).map(toRule)
   for (const rule of [...RULES, ...custom]) {
     if ((noindex && rule.indexed) || !isOn(rule, options)) continue
 
@@ -147,7 +152,7 @@ export function checkHead(head, options = {}) {
  *
  * @param {import("./head").HeadData} head
  * @param {import("./rules").PageAssets} assets
- * @param {import("./checks").CheckOptions} [options]
+ * @param {import("./checks").RuleOptions} [options]
  * @returns {import("./checks").Check[]}
  */
 export function checkAssets(head, assets, options = {}) {
@@ -166,7 +171,7 @@ export function checkAssets(head, assets, options = {}) {
  * Compares the pages of the site, e.g. two pages with the same title.
  *
  * @param {import("./rules").SitePage[]} pages
- * @param {import("./checks").CheckOptions} [options]
+ * @param {import("./checks").RuleOptions} [options]
  * @returns {Map<string, import("./checks").Check[]>} The problems of each page path.
  */
 export function checkSite(pages, options = {}) {
@@ -177,7 +182,9 @@ export function checkSite(pages, options = {}) {
 
     for (const problem of rule.check(pages)) {
       const check = { id: rule.id, field: rule.field, level: rule.level, message: problem.message }
-      result.set(problem.path, [...(result.get(problem.path) ?? []), check])
+      const checks = result.get(problem.path)
+      if (checks) checks.push(check)
+      else result.set(problem.path, [check])
     }
   }
   return result

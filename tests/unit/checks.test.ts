@@ -197,6 +197,23 @@ describe("more head rules", () => {
     ])
   })
 
+  it.each([
+    [{ "@type": "Product", name: "Desk" }, true],
+    [{ "@type": "Product", name: "Desk", offers: { price: "10" } }, false],
+    [{ "@type": "FAQPage" }, false],
+  ])("checks the rich result fields of %o: %s", (item, problem) => {
+    const html = change(
+      '{"@context":"https://schema.org","@type":"WebSite"}',
+      JSON.stringify({ "@context": "https://schema.org", ...item })
+    )
+    const found = messages(html).filter((message) => {
+      return message.includes("rich result")
+    })
+    const productMessage =
+      "error: The `Product` structured data needs `offers`, `review` or `aggregateRating`. Google shows no rich result."
+    expect(found).toEqual(problem ? [productMessage] : [])
+  })
+
   it("checks the lang value and the og:locale", () => {
     const html = change('<html lang="en">', '<html lang="en_US">').replace(
       '<meta name="twitter:card"',
@@ -224,7 +241,7 @@ describe("more head rules", () => {
 
   it("turns off rules with the ignore list", () => {
     const head = parseHead("<html><head></head></html>")
-    const ids = checkHead(head, { ignore: ["title-missing", "lang-missing"] }).map((check) => {
+    const ids = checkHead(head, { ignoreRules: ["title-missing", "lang-missing"] }).map((check) => {
       return check.id
     })
     expect(ids).not.toContain("title-missing")
@@ -290,19 +307,34 @@ describe("checkSite", () => {
     ).toEqual(["description-not-unique"])
   })
 
+  it("finds the same title on many pages in a short time", () => {
+    const pages = Array.from({ length: 4000 }, (_, index) => {
+      return sitePage(`/page-${index}`, "Same", {
+        en: `https://example.com/page-${index}`,
+        fi: `https://example.com/fi/page-${index}`,
+      })
+    })
+    const start = performance.now()
+    const problems = checkSite(pages, { ignoreRules: ["description-not-unique"] })
+    expect(performance.now() - start).toBeLessThan(2000)
+    expect(problems.get("/page-0")?.[0].message).toBe(
+      "The title is the same as on /page-1 and 3998 other pages."
+    )
+  })
+
   it("does not count the versions of a page in other locales as the same title", () => {
     const links = { en: "https://example.com/en/david", fi: "https://example.com/fi/david" }
     const problems = checkSite(
       [sitePage("/en/david", "David", links), sitePage("/fi/david", "David", links)],
       {
-        ignore: ["description-not-unique"],
+        ignoreRules: ["description-not-unique"],
       }
     )
     expect(problems.size).toBe(0)
   })
 
   it("finds a canonical URL that is not the URL of the page", () => {
-    const options = { ignore: ["description-not-unique"] }
+    const options = { ignoreRules: ["description-not-unique"] }
     const about = { ...sitePage("/about", "About"), url: "https://example.com/about/" }
     const blog = { ...sitePage("/about", "Blog"), path: "/blog", url: "https://example.com/blog" }
     const problems = checkSite([about, blog], options)
@@ -318,7 +350,7 @@ describe("checkSite", () => {
 
   it("skips the canonical check without the page URL", () => {
     const problems = checkSite([{ ...sitePage("/about", "About"), path: "/blog" }], {
-      ignore: ["description-not-unique"],
+      ignoreRules: ["description-not-unique"],
     })
     expect(problems.size).toBe(0)
   })
@@ -329,7 +361,7 @@ describe("checkSite", () => {
         sitePage("/en", "English", { en: "https://example.com/en", fi: "https://example.com/fi" }),
         sitePage("/fi", "Suomi", { fi: "https://example.com/fi" }),
       ],
-      { ignore: ["description-not-unique"] }
+      { ignoreRules: ["description-not-unique"] }
     )
     expect(
       problems.get("/en")?.map((check) => {
@@ -371,7 +403,7 @@ describe("custom rules", () => {
   }
 
   it("runs a custom rule after the rules of the package", () => {
-    const checks = checkHead(parseHead(GOOD), { custom: [brand] })
+    const checks = checkHead(parseHead(GOOD), { rules: [brand] })
     expect(checks).toEqual([
       {
         id: "title-brand",
@@ -381,7 +413,7 @@ describe("custom rules", () => {
       },
     ])
     expect(
-      checkHead(parseHead(change("Hello &amp; welcome", "Acme Studio")), { custom: [brand] })
+      checkHead(parseHead(change("Hello &amp; welcome", "Acme Studio")), { rules: [brand] })
     ).toEqual([])
   })
 
@@ -398,11 +430,11 @@ describe("custom rules", () => {
       },
     }
     const head = parseHead(GOOD)
-    expect(checkHead(head, { custom: [length] })[0]).toMatchObject({
+    expect(checkHead(head, { rules: [length] })[0]).toMatchObject({
       field: "title",
       message: "The title has 15 characters.",
     })
-    expect(checkHead(head, { custom: [length], ignore: ["title-length"] })).toEqual([])
+    expect(checkHead(head, { rules: [length], ignoreRules: ["title-length"] })).toEqual([])
   })
 
   it("shows an error in a custom rule as its problem", () => {
@@ -412,8 +444,20 @@ describe("custom rules", () => {
         throw new Error("Oops")
       },
     }
-    expect(checkHead(parseHead(GOOD), { custom: [broken] })[0].message).toBe(
+    expect(checkHead(parseHead(GOOD), { rules: [broken] })[0].message).toBe(
       "The custom rule `title-brand` failed: Oops"
+    )
+  })
+
+  it("reports a custom rule that returns a promise", () => {
+    const asynchronous = {
+      ...brand,
+      check: async () => {
+        return true
+      },
+    } as unknown as CustomRule
+    expect(checkHead(parseHead(GOOD), { rules: [asynchronous] })[0].message).toBe(
+      "The custom rule `title-brand` returned a promise. The `check` function must return true or false."
     )
   })
 

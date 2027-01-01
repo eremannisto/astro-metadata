@@ -1,0 +1,18 @@
+---
+import { Metadata } from "@mannisto/astro-metadata/components"
+---
+
+<html lang="en">
+  <head>
+    <Metadata
+      title="Without canonical"
+      canonical={false}
+      hreflang={[
+        { hreflang: "en", href: "/without-canonical" },
+        { hreflang: "fi", href: "/fi/without-canonical" },
+        { hreflang: "x-default", href: "/without-canonical" },
+      ]}
+    />
+  </head>
+  <body></body>
+</html>

@@ -1,0 +1,9 @@
+---
+import Layout from "../../layouts/Layout.astro"
+
+export const getStaticPaths = () => {
+  return [{ params: { locale: "en" } }, { params: { locale: "fi" } }]
+}
+---
+
+<Layout title="About" />

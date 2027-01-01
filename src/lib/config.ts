@@ -1,6 +1,9 @@
+import type { ImageMetadata } from "astro"
+
 import type { FaviconInfo } from "./favicon.ts"
 import type { ManifestConfig } from "./manifest.ts"
-import type { SchemaConfig } from "./schema.ts"
+import type { RobotsTxtOptions } from "./robots-txt.ts"
+import type { SchemaPublisher } from "./schema.ts"
 
 /**
  * A text value: one string for all locales, or one string for each locale.
@@ -14,12 +17,35 @@ export type Localized = string | Record<string, string>
  * An image for the social cards. Use an image of 1200 × 630 px.
  */
 export type MetadataImage = {
-  /** The path or URL of the image, e.g. "/og.jpg". */
-  url: string
+  /** The path or URL of the image, for example "/og.jpg", or an imported image. */
+  url: string | ImageMetadata
   /** A description of the image. */
   alt?: string
+  /** Defaults to the width of an imported image. */
   width?: number
+  /** Defaults to the height of an imported image. */
   height?: number
+  /** The MIME type, for example "image/jpeg". Defaults to the type of an imported image. */
+  type?: string
+}
+
+/**
+ * The codes of the meta tags that verify the site in the tools of search engines. A value
+ * is one code, or a list of codes for more than one owner.
+ */
+export type VerificationOptions = {
+  /** The `google-site-verification` code of Google Search Console. */
+  google?: string | string[]
+  /** The `msvalidate.01` code of Bing Webmaster Tools. */
+  bing?: string | string[]
+  /** The `yandex-verification` code of Yandex Webmaster. */
+  yandex?: string | string[]
+  /**
+   * Other verification tags: the name of the meta tag and its code.
+   *
+   * @example { "p:domain_verify": "1a2b3c" }
+   */
+  other?: Record<string, string | string[]>
 }
 
 /**
@@ -50,6 +76,13 @@ export type MetadataConfig = {
   description?: Localized
   /** The social image of a page without an image. The URL and the alt text can have a value for each locale. */
   image?: Omit<MetadataImage, "url" | "alt"> & { url: Localized; alt?: Localized }
+  /**
+   * The verification codes of search engines. Each page gets the meta tags, so the tools
+   * find them on the home page.
+   *
+   * @example { google: "1a2b3c", bing: "4d5e6f" }
+   */
+  verification?: VerificationOptions
   twitter?: {
     /** The card type for pages with an image. Defaults to "summary_large_image". */
     card?: "summary" | "summary_large_image"
@@ -60,6 +93,7 @@ export type MetadataConfig = {
   themeColor?: ThemeColor
   /** The feeds of the site. */
   feeds?: Feed[]
+  /** The robots meta tag of all pages. */
   robots?: {
     /** Set to false to keep all pages out of search results, e.g. on a staging site. */
     index?: boolean
@@ -70,25 +104,22 @@ export type MetadataConfig = {
      * They do not go into `robots.txt`.
      */
     extra?: string
-    /**
-     * The AI crawlers. This option generates `robots.txt`. Set `search: false` to keep the
-     * site out of AI answers, and `training: false` to keep its content out of AI training.
-     * Both default to true.
-     *
-     * @example { search: true, training: false }
-     */
-    ai?: {
-      search?: boolean
-      training?: boolean
-    }
   }
+  /**
+   * Generates `robots.txt`: true for a file that allows all crawlers, or an object to block
+   * AI crawlers and to add your own rules.
+   *
+   * @example { training: false }
+   */
+  robotsTxt?: boolean | RobotsTxtOptions
   /** The web app manifest: an object to generate it, or the path of your own manifest. */
   manifest?: ManifestConfig | string
   /**
-   * The structured data of the site. Each page gets the `WebSite` and its publisher:
-   * by default an organization with the site name. Set to false to turn it off.
+   * The organization or the person behind the site. Each page gets the `WebSite` and this
+   * publisher in its structured data. The default is an organization with the site name.
+   * Set to false to remove the `WebSite` and the publisher.
    */
-  schema?: SchemaConfig
+  publisher?: SchemaPublisher | false
 }
 
 /**
@@ -120,14 +151,60 @@ export function getConfig(): RuntimeConfig {
 }
 
 /**
- * Returns the value of a text for a locale. A missing locale uses the first value.
+ * Returns a locale tag in lowercase with "-", for example "fi-fi" for "fi_FI".
+ */
+function normalizeTag(locale: string): string {
+  return locale.replaceAll("_", "-").toLowerCase()
+}
+
+/**
+ * Returns the language of a locale tag, for example "fi" for "fi-FI".
+ */
+function languageOf(locale: string): string {
+  return normalizeTag(locale).split("-")[0]
+}
+
+/**
+ * The locale keys of the localized values in the config.
+ */
+export const Locale = {
+  /**
+   * Returns the key that matches a locale: the same key, else a key with the same tag
+   * without case and with "_" as "-", else the first key with the same language.
+   *
+   * @example Locale.match(["en", "fi"], "fi-FI") // "fi"
+   *
+   * @param keys - The locales of a value, for example ["en", "fi"].
+   * @param locale - The locale of the page, for example "fi" or "fi-FI".
+   * @returns The key, or undefined when no key matches.
+   */
+  match(keys: string[], locale: string | undefined): string | undefined {
+    if (!locale) return undefined
+    if (keys.includes(locale)) return locale
+
+    const tag = normalizeTag(locale)
+    const sameTag = keys.find((key) => {
+      return normalizeTag(key) === tag
+    })
+    if (sameTag) return sameTag
+
+    const language = languageOf(locale)
+    return keys.find((key) => {
+      return languageOf(key) === language
+    })
+  },
+}
+
+/**
+ * Returns the value of a text for a locale. The locale matches the keys with
+ * `Locale.match()`. A locale without a match uses the first value.
  *
  * @param value - A string or an object with one string for each locale.
- * @param locale - The current locale, e.g. "fi".
+ * @param locale - The current locale, for example "fi" or "fi-FI".
  * @returns The text, or undefined without a value.
  */
 export function localize(value: Localized | undefined, locale?: string): string | undefined {
   if (value === undefined || typeof value === "string") return value
-  if (locale && Object.hasOwn(value, locale)) return value[locale]
-  return Object.values(value)[0]
+  const key = Locale.match(Object.keys(value), locale)
+  return key === undefined ? Object.values(value)[0] : value[key]
 }

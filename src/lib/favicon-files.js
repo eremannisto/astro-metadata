@@ -14,8 +14,6 @@ export function defaultFaviconFiles(svg) {
   return [
     { path: "/favicon.ico", sizes: [16, 32] },
     ...(svg ? [{ path: "/favicon.svg" }] : []),
-    { path: "/favicon-16.png", size: 16 },
-    { path: "/favicon-32.png", size: 32 },
     { path: "/apple-touch-icon.png", size: 180 },
     { path: "/favicon-192.png", size: 192 },
     { path: "/favicon-512.png", size: 512 },

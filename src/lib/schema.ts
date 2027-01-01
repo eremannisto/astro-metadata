@@ -15,8 +15,8 @@ import { url } from "./url.ts"
 export type SchemaData = (Thing & { "@context"?: string }) | Record<string, unknown>
 
 /**
- * The organization or the person behind the site. It is the publisher of the site and of
- * the articles.
+ * The organization or the person behind the site: the `publisher` option. It is the
+ * publisher of the site and of the articles.
  */
 export type SchemaPublisher = {
   /** Defaults to "Organization". */
@@ -28,13 +28,6 @@ export type SchemaPublisher = {
   /** The profiles on other sites, e.g. the GitHub or LinkedIn page. */
   sameAs?: string[]
 }
-
-/** The `schema` option: the structured data of the site. Set to false to turn it off. */
-export type SchemaConfig =
-  | false
-  | {
-      publisher?: SchemaPublisher
-    }
 
 /** The author of an article: a name, or a name with a profile URL and a Twitter (X) handle. */
 export type SchemaAuthor =
@@ -58,6 +51,8 @@ export type SchemaBreadcrumb = {
 export type SchemaPage = {
   /** The absolute URL of the page. */
   url: string
+  /** True for the 404 and the 500 page. An error page gets no `WebPage`. */
+  errorPage?: boolean
   /** The title of the page without the title template. */
   title?: string
   description?: string
@@ -68,10 +63,10 @@ export type SchemaPage = {
   type?: string
   published?: Date | string
   modified?: Date | string
-  author?: SchemaAuthor | SchemaAuthor[]
-  breadcrumbs?: SchemaBreadcrumb[]
+  author?: SchemaAuthor | readonly SchemaAuthor[]
+  breadcrumbs?: readonly SchemaBreadcrumb[]
   /** Your own items. */
-  items?: SchemaData[]
+  items?: readonly SchemaData[]
 }
 
 /**
@@ -80,14 +75,6 @@ export type SchemaPage = {
 export function isoDate(value: Date | string | undefined): string | undefined {
   if (value === undefined || typeof value === "string") return value
   return value.toISOString()
-}
-
-/**
- * Returns the authors as a list.
- */
-function authorList(author: SchemaPage["author"]): SchemaAuthor[] {
-  if (author === undefined) return []
-  return Array.isArray(author) ? author : [author]
 }
 
 /**
@@ -107,7 +94,7 @@ function person(author: SchemaAuthor): Record<string, unknown> {
  */
 function publisher(page: SchemaPage, id: string): Record<string, unknown> | undefined {
   const config = getConfig()
-  const options = (config.schema || undefined)?.publisher ?? {}
+  const options = config.publisher || {}
   const name = localize(options.name, page.locale) ?? localize(config.siteName, page.locale)
   if (!name) return undefined
 
@@ -134,34 +121,52 @@ function withoutContext(item: SchemaData): Record<string, unknown> {
 /**
  * Returns the structured data of a page as one graph:
  * - the `WebSite` and its publisher, from the config,
+ * - the `WebPage` of the page in the `WebSite`, but not on an error page,
  * - an `Article` for a page with the type "article",
  * - a `BreadcrumbList` for a page with breadcrumbs,
  * - and your own items.
- * The items link to each other with `@id`. Returns undefined without items.
+ * The items link to each other with `@id`. The `@id` of the `WebPage` is the URL of the page.
+ * `inLanguage` is the locale as a BCP 47 tag, for example "fi-FI" for "fi_FI". Returns undefined
+ * without items.
  */
 function graph(page: SchemaPage): Graph | undefined {
   const config = getConfig()
   const site = url("/")
+  const language = page.locale?.replaceAll("_", "-")
+  const breadcrumbs = page.breadcrumbs && page.breadcrumbs.length > 0 ? page.breadcrumbs : []
+  const breadcrumbsId = `${page.url}#breadcrumbs`
   const items: Record<string, unknown>[] = []
 
-  const owner = config.schema === false ? undefined : publisher(page, `${site}#publisher`)
+  const owner = config.publisher === false ? undefined : publisher(page, `${site}#publisher`)
   const ownerLink = owner ? { "@id": owner["@id"] } : undefined
 
-  if (config.schema !== false && owner) {
+  if (owner) {
     items.push({
       "@type": "WebSite",
       "@id": `${site}#website`,
-      name: owner.name,
+      name: localize(config.siteName, page.locale) ?? owner.name,
       description: localize(config.description, page.locale),
       url: site,
-      inLanguage: page.locale,
       publisher: ownerLink,
     })
     items.push(owner)
   }
 
+  if (owner && !page.errorPage) {
+    items.push({
+      "@type": "WebPage",
+      "@id": page.url,
+      url: page.url,
+      name: page.title,
+      description: page.description,
+      inLanguage: language,
+      isPartOf: { "@id": `${site}#website` },
+      breadcrumb: breadcrumbs.length > 0 ? { "@id": breadcrumbsId } : undefined,
+    })
+  }
+
   if (page.type === "article") {
-    const authors = authorList(page.author)
+    const authors = Schema.authors(page.author)
     items.push({
       "@type": "Article",
       "@id": `${page.url}#article`,
@@ -172,16 +177,16 @@ function graph(page: SchemaPage): Graph | undefined {
       dateModified: isoDate(page.modified),
       author: authors.length > 0 ? authors.map(person) : undefined,
       publisher: ownerLink,
-      mainEntityOfPage: page.url,
-      inLanguage: page.locale,
+      mainEntityOfPage: { "@id": page.url },
+      inLanguage: language,
     })
   }
 
-  if (page.breadcrumbs && page.breadcrumbs.length > 0) {
+  if (breadcrumbs.length > 0) {
     items.push({
       "@type": "BreadcrumbList",
-      "@id": `${page.url}#breadcrumbs`,
-      itemListElement: page.breadcrumbs.map((step, index) => {
+      "@id": breadcrumbsId,
+      itemListElement: breadcrumbs.map((step, index) => {
         return { "@type": "ListItem", position: index + 1, name: step.name, item: url(step.url) }
       }),
     })
@@ -201,6 +206,17 @@ function graph(page: SchemaPage): Graph | undefined {
  */
 export const Schema = {
   graph,
+
+  /**
+   * Returns the authors as a list.
+   *
+   * @example Schema.authors("Ada") // ["Ada"]
+   *
+   * @param author - One author, a list of authors, or undefined.
+   */
+  authors(author: SchemaPage["author"]): SchemaAuthor[] {
+    return author === undefined ? [] : [author].flat()
+  },
 
   /**
    * Returns the data as JSON that is safe inside a script tag. Empty values are removed.

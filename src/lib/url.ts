@@ -1,4 +1,5 @@
 import { getConfig } from "./config.ts"
+import { trimSlash } from "./head.js"
 
 /**
  * Returns true for a URL with a scheme ("https:", "data:") or a protocol-relative URL ("//").
@@ -44,17 +45,20 @@ export function url(path: string): string {
  * - `trailingSlash: "always"` adds the slash, and `"never"` removes it.
  * - With `"ignore"`, `build.format` decides: "directory" adds the slash, and "file" removes it.
  *   With "preserve", the path stays unchanged.
- * Paths with a file extension, a query or a hash stay unchanged.
- * Without the integration, the path stays unchanged.
+ * A path with a file extension stays unchanged. A query and a hash stay unchanged after the path,
+ * for example "/blog?page=2" becomes "/blog/?page=2". Without the integration, the path stays unchanged.
  *
  * @param path - A page path, e.g. "/blog".
  * @returns The path with or without the slash at the end.
  */
 export function pagePath(path: string): string {
   const { trailingSlash, buildFormat } = getConfig()
-  if (!trailingSlash || path === "/" || /[?#]/.test(path)) return path
+  const end = path.search(/[?#]/)
+  const pathname = end === -1 ? path : path.slice(0, end)
+  const suffix = end === -1 ? "" : path.slice(end)
+  if (!trailingSlash || pathname === "/" || pathname === "") return path
 
-  const last = path.split("/").pop() ?? ""
+  const last = pathname.split("/").pop() ?? ""
   if (last.includes(".")) return path
 
   let slash = trailingSlash === "always"
@@ -62,11 +66,8 @@ export function pagePath(path: string): string {
     if (buildFormat === "preserve") return path
     slash = buildFormat !== "file"
   }
-  // A loop and not a regular expression: /\/+$/ is slow for a path with many slashes
-  let end = path.length
-  while (end > 0 && path[end - 1] === "/") end--
-  const clean = path.slice(0, end)
-  return slash ? `${clean}/` : clean || "/"
+  const clean = trimSlash(pathname)
+  return `${slash ? `${clean}/` : clean || "/"}${suffix}`
 }
 
 /**

@@ -15,9 +15,20 @@ export default defineConfig({
         height: 630,
       },
       twitter: { site: "@configsite" },
+      verification: {
+        google: ["google-one", "google-two"],
+        bing: "bing-code",
+        other: { "p:domain_verify": "pinterest-code" },
+      },
       themeColor: "#123456",
       feeds: [{ href: "/rss.xml", title: { en: "Blog", fi: "Blogi" } }],
-      robots: { extra: "max-image-preview:large", ai: { training: false } },
+      robots: { extra: "max-image-preview:large" },
+      robotsTxt: {
+        training: false,
+        agents: false,
+        rules: [{ userAgent: "Googlebot", disallow: "/drafts/" }],
+        sitemap: "/sitemap.xml",
+      },
       manifest: {
         name: { en: "Config Site", fi: "Config-sivusto" },
         shortName: "Config",
@@ -27,10 +38,10 @@ export default defineConfig({
         source: "./src/assets/logo.svg",
         background: "#1e40af",
       },
-      pages: { ignore: ["/unknown-locale"] },
-      rules: {
-        ignore: ["description-short"],
-        custom: [
+      checks: {
+        ignorePages: ["/unknown-locale"],
+        ignoreRules: ["description-short"],
+        rules: [
           {
             id: "own-title",
             level: "warning",

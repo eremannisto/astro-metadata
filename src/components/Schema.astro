@@ -1,6 +1,6 @@
 ---
 import { getConfig, localize } from "../lib/config.ts"
-import { pageCanonical, pageDescription, pageImage, pageLocale } from "../lib/page.ts"
+import { Page } from "../lib/page.ts"
 import type { MetadataProps } from "../lib/page.ts"
 import { Schema } from "../lib/schema.ts"
 import { url } from "../lib/url.ts"
@@ -21,13 +21,14 @@ type Keys =
 export type Props = Pick<MetadataProps, Keys>
 
 const props = Astro.props
-const locale = pageLocale(Astro, props)
-const image = pageImage(props, locale)
+const locale = Page.locale(Astro, props)
+const image = Page.image(props, locale)
 
 const schema = Schema.graph({
-  url: pageCanonical(Astro, props),
+  url: Page.address(Astro, props),
+  errorPage: Page.isError(Astro),
   title: props.title ?? localize(getConfig().siteName, locale),
-  description: pageDescription(props, locale),
+  description: Page.description(props, locale),
   image: image ? url(image.url) : undefined,
   locale,
   type: props.type,

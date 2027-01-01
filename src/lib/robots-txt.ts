@@ -2,85 +2,136 @@ import AI_BOTS from "./ai-bots.json"
 import { getConfig } from "./config.ts"
 
 /**
- * The AI crawlers of the search group: they show the site in AI answers, or load a page
- * when a user asks for it. The names come from the documentation of each company.
+ * A group of `robots.txt`: the crawlers, and the paths that they can and can not load.
+ *
+ * @example { userAgent: "*", disallow: "/admin/" }
  */
-const SEARCH_BOTS = [
-  "OAI-SearchBot",
-  "ChatGPT-User",
-  "Claude-SearchBot",
-  "Claude-User",
-  "PerplexityBot",
-  "Perplexity-User",
-]
-
-/**
- * The training crawlers of the large companies. They are also in `ai-bots.json`, but the
- * file must block them even if a new version of the list does not have them.
- */
-const TRAINING_BOTS = ["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended"]
-
-/**
- * The crawlers that the file never blocks: Apple search, and the Facebook link previews.
- */
-const KEPT_BOTS = ["Applebot", "facebookexternalhit"]
-
-/**
- * Returns the names that are not in a list, without case: robots.txt compares the names
- * without case.
- */
-function without(names: string[], list: string[]): string[] {
-  const caseless = new Set(
-    list.map((name) => {
-      return name.toLowerCase()
-    })
-  )
-  return names.filter((name) => {
-    return !caseless.has(name.toLowerCase())
-  })
+export type RobotsTxtRule = {
+  /** The names of the crawlers, for example "Googlebot", or "*" for all crawlers. */
+  userAgent: string | string[]
+  /** The paths that the crawlers can load, for example "/". */
+  allow?: string | string[]
+  /** The paths that the crawlers can not load, for example "/admin/". */
+  disallow?: string | string[]
 }
 
 /**
- * Returns a group of the file: the crawlers, and the rule for them.
+ * The `robotsTxt` option. `training` and `agents` never block the search crawlers.
  */
-function group(names: string[], rule: string): string {
+export type RobotsTxtOptions = {
+  /**
+   * Set to false to block the crawlers that collect pages to train AI models,
+   * for example `GPTBot`, `ClaudeBot` and `Google-Extended`.
+   *
+   * @default true
+   */
+  training?: boolean
+  /**
+   * Set to false to block the AI assistants and agents that load a page for a user,
+   * for example `ChatGPT-User`, `Claude-User` and `Perplexity-User`.
+   *
+   * @default true
+   */
+  agents?: boolean
+  /** Your own groups. Without a group for "*", the file allows all other crawlers. */
+  rules?: RobotsTxtRule[]
+  /**
+   * The sitemap link. `true` links `sitemap-index.xml` of `@astrojs/sitemap`. A string is
+   * the path or the URL of your own sitemap. `false` gives no link.
+   *
+   * @default true
+   * @example "/sitemap.xml"
+   */
+  sitemap?: boolean | string
+}
+
+/**
+ * Returns a value as a list: one value becomes a list with one item.
+ */
+function list(value: string | string[] | undefined): string[] {
+  return value === undefined ? [] : [value].flat()
+}
+
+/**
+ * Returns a group of the file: the crawlers, and the rules for them.
+ */
+function group(names: string[], rules: string[]): string {
   const agents = names.map((name) => {
     return `User-agent: ${name}`
   })
-  return [...agents, rule].join("\n")
+  return [...agents, ...rules].join("\n")
 }
 
 /**
- * The `robots.txt` file of the `robots.ai` option.
+ * Returns the `robotsTxt` option as an object.
+ */
+function options(): RobotsTxtOptions {
+  const value = getConfig().robotsTxt
+  return typeof value === "object" ? value : {}
+}
+
+/**
+ * Returns the absolute URL of the sitemap, or undefined without a sitemap or without
+ * the `site` for a path.
+ */
+function sitemapUrl(): string | undefined {
+  const { site, base = "/", sitemap: hasSitemap } = getConfig()
+  const value = options().sitemap ?? true
+  if (value === false || (value === true && !hasSitemap)) return undefined
+
+  const path = value === true ? "/sitemap-index.xml" : value
+  if (/^https?:\/\//i.test(path)) return path
+  if (!site) return undefined
+  return new URL(`${base.replace(/\/$/, "")}${path}`, site).href
+}
+
+/**
+ * The `robots.txt` file of the `robotsTxt` option.
  */
 export const RobotsTxt = {
   /**
-   * Returns the AI crawlers that the file blocks.
-   * Without `search: false` or `training: false`, the file blocks no crawlers.
+   * Returns the AI crawlers that the file blocks. `ai-bots.json` gives the kind of each
+   * crawler: "training" collects pages to train AI models, "agents" loads a page for a user,
+   * "search" makes a search index, and "other" has another or an unclear use.
+   * `training: false` blocks the "training" kind, and `agents: false` the "agents" kind.
    */
   blocked(): string[] {
-    const ai = getConfig().robots?.ai ?? {}
-    const otherBots = without(AI_BOTS, TRAINING_BOTS)
-    const training = without([...TRAINING_BOTS, ...otherBots], [...SEARCH_BOTS, ...KEPT_BOTS])
-    return [...(ai.search === false ? SEARCH_BOTS : []), ...(ai.training === false ? training : [])]
+    const { training = true, agents = true } = options()
+    return Object.entries(AI_BOTS)
+      .filter(([, kind]) => {
+        return (kind === "training" && !training) || (kind === "agents" && !agents)
+      })
+      .map(([name]) => {
+        return name
+      })
   },
 
   /**
-   * Returns the text of the file: the blocked AI crawlers, the rule for all other
-   * crawlers, and the sitemap with `@astrojs/sitemap`.
+   * Returns the text of the file: the blocked AI crawlers, your own rules, the rule for
+   * all other crawlers, and the sitemap.
    */
   build(): string {
-    const { site, base = "/", sitemap } = getConfig()
     const blocked = RobotsTxt.blocked()
+    const rules = options().rules ?? []
+    const hasAllGroup = rules.some((rule) => {
+      return list(rule.userAgent).includes("*")
+    })
 
     const groups = [
-      ...(blocked.length > 0 ? [group(blocked, "Disallow: /")] : []),
-      group(["*"], "Allow: /"),
+      ...(blocked.length > 0 ? [group(blocked, ["Disallow: /"])] : []),
+      ...rules.map((rule) => {
+        const allow = list(rule.allow).map((path) => {
+          return `Allow: ${path}`
+        })
+        const disallow = list(rule.disallow).map((path) => {
+          return `Disallow: ${path}`
+        })
+        return group(list(rule.userAgent), [...allow, ...disallow])
+      }),
+      ...(hasAllGroup ? [] : [group(["*"], ["Allow: /"])]),
     ]
-    if (sitemap && site) {
-      const url = new URL(`${base.replace(/\/$/, "")}/sitemap-index.xml`, site)
-      groups.push(`Sitemap: ${url.href}`)
-    }
+    const sitemap = sitemapUrl()
+    if (sitemap) groups.push(`Sitemap: ${sitemap}`)
     return `${groups.join("\n\n")}\n`
   },
 }

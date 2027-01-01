@@ -1,7 +1,8 @@
 import { getConfig, localize } from "./config.ts"
-import type { MetadataImage, ThemeColor } from "./config.ts"
+import type { ThemeColor } from "./config.ts"
 import { Favicon } from "./favicon.ts"
 import type { ManifestIcon } from "./favicon.ts"
+import type { PageImage } from "./page.ts"
 import { url } from "./url.ts"
 
 /** The options of the `Site` values that can have a text for each locale. */
@@ -49,7 +50,7 @@ export const Site = {
    *
    * @example Site.image() // { url: "https://example.com/og.jpg", alt: "Acme Studio", … }
    */
-  image(options: SiteOptions = {}): MetadataImage | undefined {
+  image(options: SiteOptions = {}): PageImage | undefined {
     const image = getConfig().image
     const path = localize(image?.url, options.locale)
     if (!image || !path) return undefined
@@ -59,6 +60,7 @@ export const Site = {
       alt: localize(image.alt, options.locale),
       width: image.width,
       height: image.height,
+      type: image.type,
     }
   },
 

@@ -23,19 +23,10 @@ function useFavicons(svg: boolean): void {
 }
 
 describe("Favicon without the option", () => {
-  it("has no config, files, links or icons", () => {
-    expect(Favicon.config).toBeUndefined()
+  it("has no files, links or icons", () => {
     expect(Favicon.files).toEqual([])
     expect(Favicon.links()).toEqual([])
     expect(Favicon.icons()).toEqual([])
-  })
-})
-
-describe("Favicon.config", () => {
-  it("does not show the path of sharp", () => {
-    useFavicons(true)
-    expect(Favicon.config).toMatchObject({ source: "/project/logo.svg", hash: "1a2b3c4d" })
-    expect(Favicon.config).not.toHaveProperty("sharp")
   })
 })
 
@@ -52,8 +43,6 @@ describe("Favicon.links", () => {
     useFavicons(true)
     expect(Favicon.links()).toEqual([
       { rel: "icon", href: "/favicon.ico?v=1a2b3c4d", type: "image/x-icon", sizes: "32x32" },
-      { rel: "icon", href: "/favicon-16.png?v=1a2b3c4d", type: "image/png", sizes: "16x16" },
-      { rel: "icon", href: "/favicon-32.png?v=1a2b3c4d", type: "image/png", sizes: "32x32" },
       { rel: "icon", href: "/favicon.svg?v=1a2b3c4d", type: "image/svg+xml", sizes: undefined },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=1a2b3c4d", sizes: "180x180" },
     ])

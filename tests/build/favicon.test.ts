@@ -47,7 +47,7 @@ describe("custom files with a PNG source and a base", () => {
     expect(png).toMatchObject({ width: size, height: size, format: "png" })
   })
 
-  it.each(["/favicon.svg", "/favicon-16.png", "/favicon-192.png", "/favicon-512.png"])(
+  it.each(["/favicon.svg", "/favicon-192.png", "/favicon-512.png"])(
     "does not render %s, which the list replaces",
     (file) => {
       expect(fs.existsSync(builtFile("favicon", file))).toBe(false)

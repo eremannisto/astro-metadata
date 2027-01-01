@@ -17,9 +17,13 @@ const SITE_KEYS = [
   "themeColor",
   "feeds",
   "robots",
+  "robotsTxt",
   "manifest",
-  "schema",
+  "publisher",
+  "verification",
 ]
+
+const VERIFICATION_KEYS = new Set(["google", "bing", "yandex", "other"])
 
 const LIT_MODULES = [
   "lit",
@@ -53,53 +57,7 @@ function findSharp(root) {
   }
 }
 
-// The module that `<Metadata>` reads the locale values from. Without an i18n setup,
-// it has no adapter.
 const I18N_FILE = fileURLToPath(new URL("./lib/i18n.ts", import.meta.url))
-
-/**
- * Returns the adapter module for `@mannisto/astro-i18n`. The module imports the runtime of
- * the project by its path, because with pnpm this package can not see it by its name.
- *
- * @param {string} runtime - The absolute path of `@mannisto/astro-i18n/runtime`.
- * @param {string} base - The `base` of the Astro config.
- * @returns {string}
- */
-function astroI18nAdapter(runtime, base) {
-  return `import { Locale } from ${JSON.stringify(runtime)}
-
-const BASE = ${JSON.stringify(base.replace(/\/$/, ""))}
-
-// Returns the locale prefix of the URL, e.g. "fi" for "/fi/about". A page in the [locale]
-// folder always has the prefix in Astro.url, also after the rewrite of the default locale.
-// A page outside the folder, e.g. the 404 page, has none.
-function prefix(page) {
-  let path = page.url.pathname
-  if (BASE && path.startsWith(BASE)) path = path.slice(BASE.length)
-  const first = path.split("/")[1]
-  return Locale.supported.includes(first) ? first : undefined
-}
-
-export const i18n = {
-  locale(page) {
-    return prefix(page) ?? Locale.defaultLocale
-  },
-  path(page) {
-    const code = prefix(page)
-    return code ? Locale.url(code, page.url.pathname) : page.url.pathname
-  },
-  alternates(page) {
-    if (!prefix(page)) return []
-
-    const path = page.url.pathname
-    const links = Locale.supported.map((code) => {
-      return { hreflang: code, href: Locale.url(code, path) }
-    })
-    return [...links, { hreflang: "x-default", href: Locale.url(Locale.defaultLocale, path) }]
-  },
-}
-`
-}
 
 /**
  * Returns the adapter module for the `i18n` option of Astro.
@@ -108,7 +66,7 @@ export const i18n = {
  * @param {string} base - The `base` of the Astro config.
  * @returns {string}
  */
-function nativeI18nAdapter(i18n, base) {
+function i18nAdapter(i18n, base) {
   // A locale is a code, or a path with codes, e.g. { path: "spanish", codes: ["es"] }
   const locales = i18n.locales.map((entry) => {
     return typeof entry === "string"
@@ -134,12 +92,6 @@ function pagePath(page) {
 }
 
 export const i18n = {
-  locale(page) {
-    return page.currentLocale
-  },
-  path(page) {
-    return page.url.pathname
-  },
   alternates(page) {
     const path = pagePath(page)
     const links = LOCALES.map((locale) => {
@@ -149,30 +101,6 @@ export const i18n = {
   },
 }
 `
-}
-
-/**
- * Returns the adapter module for the i18n setup of the project, or undefined without one.
- *
- * @param {import("astro").AstroConfig} config
- * @param {import("astro").AstroIntegrationLogger} logger
- * @returns {string | undefined}
- */
-function i18nAdapter(config, logger) {
-  const astroI18n = config.integrations.some((integration) => {
-    return integration.name === "@mannisto/astro-i18n"
-  })
-  if (astroI18n) {
-    try {
-      const fromProject = createRequire(fileURLToPath(new URL("./package.json", config.root)))
-      return astroI18nAdapter(fromProject.resolve("@mannisto/astro-i18n/runtime"), config.base)
-    } catch {
-      logger.warn("@mannisto/astro-i18n is in the config, but its runtime was not found.")
-      return undefined
-    }
-  }
-  if (config.i18n) return nativeI18nAdapter(config.i18n, config.base)
-  return undefined
 }
 
 /**
@@ -196,7 +124,7 @@ function i18nPlugin(adapter) {
  * Loads sharp for the image sizes of the build checks, or undefined without sharp.
  *
  * @param {URL | undefined} root - The root of the Astro project.
- * @returns {import("./integration").BuildContext["sharp"]}
+ * @returns {import("./lib/checks").BuildContext["sharp"]}
  */
 function loadSharp(root) {
   if (!root) return undefined
@@ -328,7 +256,7 @@ function canGenerateRobotsTxt(config, logger) {
   const own = findOwnRobotsTxt(config)
   if (own) {
     logger.warn(
-      `${own} replaces the generated robots.txt. Remove it to use the \`robots.ai\` option.`
+      `${own} replaces the generated robots.txt. Remove it to use the \`robotsTxt\` option.`
     )
     return false
   }
@@ -343,14 +271,140 @@ function canGenerateRobotsTxt(config, logger) {
 }
 
 /**
- * Returns the debug features: the dev toolbar app (`client`) and the build checks (`build`).
+ * Warns about options that give wrong metadata without an error: no `site` in the Astro
+ * config, and a `titleTemplate` without `%s`.
  *
- * @param {import("./integration").MetadataOptions["debug"]} debug
- * @returns {{ client: boolean, build: boolean }}
+ * @param {import("astro").AstroConfig} config
+ * @param {import("./integration").MetadataOptions} options
+ * @param {import("astro").AstroIntegrationLogger} logger
  */
-function debugOptions(debug) {
-  if (typeof debug === "boolean") return { client: debug, build: debug }
-  return { client: debug?.client ?? true, build: debug?.build ?? true }
+function warnAboutOptions(config, options, logger) {
+  if (!config.site) {
+    logger.warn(
+      "Set `site` in the Astro config. Without `site`, the canonical URL, `og:url`, `og:image` and the hreflang links are not absolute, and social sites can not load the image."
+    )
+  }
+
+  const template = options.titleTemplate
+  const templates = typeof template === "object" ? Object.entries(template) : [["", template]]
+  for (const [locale, value] of templates) {
+    if (typeof value !== "string" || value.includes("%s")) continue
+    const name = locale ? `The \`titleTemplate\` of "${locale}"` : "The `titleTemplate`"
+    logger.warn(`${name} has no %s. The pages show their title without the template.`)
+  }
+}
+
+/**
+ * The options of version 2, and the error that tells how to change each one.
+ */
+const OLD_OPTIONS = [
+  {
+    find: (options) => {
+      return options.debug !== undefined
+    },
+    message:
+      "The `debug` option is now `checks`. Use `checks: false` for `debug: false`, `checks: { toolbar: false }` for `debug: { client: false }` and `checks: { build: false }` for `debug: { build: false }`.",
+  },
+  {
+    find: (options) => {
+      return options.pages !== undefined
+    },
+    message: "The `pages.ignore` option is now `checks.ignorePages`.",
+  },
+  {
+    find: (options) => {
+      return options.rules !== undefined
+    },
+    message:
+      "The `rules` option is now in `checks`. Use `checks.ignoreRules` for `rules.ignore` and `checks.rules` for `rules.custom`.",
+  },
+  {
+    find: (options) => {
+      return options.schema !== undefined
+    },
+    message:
+      "The `schema` option is now `publisher`. Use `publisher: { name, logo }` for `schema: { publisher: { name, logo } }` and `publisher: false` for `schema: false`.",
+  },
+  {
+    find: (options) => {
+      return options.robots?.ai !== undefined
+    },
+    message:
+      "The `robots.ai` option is now `robotsTxt`. Use `robotsTxt: { training: false }` for `robots: { ai: { training: false } }`. The AI search crawlers are not blocked now: to block one, add it to `robotsTxt.rules`.",
+  },
+]
+
+/**
+ * Stops at start-up when the options contain an option of version 2. The error tells
+ * how to change each old option.
+ *
+ * @param {Record<string, any>} options - The options of the integration.
+ * @throws {Error} For one or more old options.
+ */
+function rejectOldOptions(options) {
+  const messages = OLD_OPTIONS.filter((option) => {
+    return option.find(options)
+  }).map((option) => {
+    return `- ${option.message}`
+  })
+  if (messages.length === 0) return
+  throw new Error(`${NAME} Change the options of version 2:\n${messages.join("\n")}`)
+}
+
+/**
+ * Stops at start-up for a `verification` option with an unknown search engine, or with a
+ * code that is not a text or is empty.
+ *
+ * @param {import("./integration").MetadataOptions["verification"]} verification
+ * @throws {Error} For an unknown key, or a code that is not a text or is empty.
+ */
+function validateVerification(verification) {
+  if (verification === undefined) return
+
+  const unknown = Object.keys(verification).filter((key) => {
+    return !VERIFICATION_KEYS.has(key)
+  })
+  if (unknown.length > 0) {
+    throw new Error(
+      `${NAME} The \`verification\` option has no \`${unknown.join("`, `")}\`. Use \`google\`, \`bing\`, \`yandex\` or \`other: { "meta-name": "code" }\`.`
+    )
+  }
+
+  const { other, ...engines } = verification
+  const codes = [...Object.values(engines), ...Object.values(other ?? {})].flat()
+  const invalid = codes.some((code) => {
+    return code !== undefined && (typeof code !== "string" || code.trim() === "")
+  })
+  if (invalid)
+    throw new Error(
+      `${NAME} Each code of the \`verification\` option must be a text that is not empty.`
+    )
+}
+
+/**
+ * Returns the `checks` option with its default values.
+ *
+ * @param {import("./integration").MetadataOptions["checks"]} checks
+ * @returns {Required<Pick<import("./integration").CheckOptions, "toolbar" | "build">> & import("./integration").CheckOptions}
+ */
+function checkOptions(checks) {
+  if (typeof checks === "boolean") return { toolbar: checks, build: checks }
+  return { ...checks, toolbar: checks?.toolbar ?? true, build: checks?.build ?? true }
+}
+
+/**
+ * Returns a decoded URL path. A path with a "%" that is not an escape, for example "/100%.jpg",
+ * stays unchanged.
+ *
+ * @param {string} pathname
+ * @returns {string}
+ */
+function decodePath(pathname) {
+  try {
+    return decodeURIComponent(pathname)
+  } catch {
+    return pathname
+  }
 }
 
 /**
@@ -358,7 +412,7 @@ function debugOptions(debug) {
  * a file on another site.
  *
  * @param {string} url - The URL or path of the file.
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @returns {string | undefined}
  */
 function outputFile(url, context) {
@@ -373,7 +427,7 @@ function outputFile(url, context) {
 
   // The output directory has no folder for the base
   const base = context.base.replace(/\/$/, "")
-  let pathname = decodeURIComponent(parsed.pathname)
+  let pathname = decodePath(parsed.pathname)
   if (base && pathname.startsWith(`${base}/`)) pathname = pathname.slice(base.length)
   return path.join(context.dir, pathname)
 }
@@ -383,7 +437,7 @@ function outputFile(url, context) {
  * its size in bytes, and the size of an image.
  *
  * @param {string} url
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @returns {Promise<import("./lib/checks").Asset | undefined>} Undefined for a file on another site.
  */
 async function readAsset(url, context) {
@@ -414,7 +468,7 @@ async function readAsset(url, context) {
  * Reads the `og:image` and the favicons of a page from the output directory.
  *
  * @param {import("./lib/checks").HeadData} head
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @param {Map<string, Promise<import("./lib/checks").Asset | undefined>>} cache - The files that other pages already read.
  * @returns {Promise<import("./lib/checks").PageAssets>}
  */
@@ -463,7 +517,7 @@ function pagePath(file) {
  * "https://example.com/docs/blog/" for "/blog/index.html". Undefined without `site`.
  *
  * @param {string} file - The path of the file in the output directory.
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @returns {string | undefined}
  */
 function pageUrl(file, context) {
@@ -476,8 +530,9 @@ function pageUrl(file, context) {
  * Checks the metadata of the built pages and logs the errors and the warnings:
  * the head of each page, its files, and the pages of the site together.
  *
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @param {import("astro").AstroIntegrationLogger} logger - The integration logger.
+ * @returns {Promise<number>} The number of pages with an error.
  */
 async function checkPages(context, logger) {
   const { checkAssets, checkHead, checkSite, isIgnored, parseHead, sortChecks } =
@@ -491,7 +546,7 @@ async function checkPages(context, logger) {
     if (/<meta[^>]+http-equiv=["']?refresh/i.test(html)) continue
 
     const page = `/${path.relative(context.dir, file).split(path.sep).join("/")}`
-    if (isIgnored(pagePath(page), context.pages)) continue
+    if (isIgnored(pagePath(page), options.ignorePages)) continue
 
     pages.push({ path: page, head: parseHead(html), url: pageUrl(page, context) })
   }
@@ -499,6 +554,7 @@ async function checkPages(context, logger) {
   const siteChecks = checkSite(pages, options)
   const cache = new Map()
   let count = 0
+  let errors = 0
 
   const assetsOfPages = await Promise.all(
     pages.map((page) => {
@@ -519,6 +575,13 @@ async function checkPages(context, logger) {
     if (problems.length === 0) continue
 
     count++
+    if (
+      problems.some((check) => {
+        return check.level === "error"
+      })
+    ) {
+      errors++
+    }
     const lines = problems.map((check) => {
       return `  - ${check.message}`
     })
@@ -528,9 +591,10 @@ async function checkPages(context, logger) {
   if (count > 0) {
     const label = count === 1 ? "1 page has" : `${count} pages have`
     logger.warn(
-      `${label} metadata problems. Turn off a rule with \`rules.ignore\`, or all build checks with \`debug: { build: false }\`.`
+      `${label} metadata problems. Turn off a rule with \`checks.ignoreRules\`, or the build checks with \`checks: { build: false }\`.`
     )
   }
+  return errors
 }
 
 const CHECK_PATH = "/__astro-metadata/check"
@@ -560,7 +624,7 @@ function readBody(request) {
  *
  * @param {import("node:http").IncomingMessage} request
  * @param {import("node:http").ServerResponse} response
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @returns {Promise<void>}
  */
 async function answerCheck(request, response, context) {
@@ -579,13 +643,13 @@ async function answerCheck(request, response, context) {
  * Checks a page for the dev toolbar app: its head, and the files that the app loaded.
  *
  * @param {{ html: string, path: string, assets: import("./lib/checks").PageAssets }} page
- * @param {import("./integration").BuildContext} context
+ * @param {import("./lib/checks").BuildContext} context
  * @returns {Promise<{ ignored: boolean, checks: import("./lib/checks").Check[] }>}
  */
 async function checkDevPage(page, context) {
   const { checkAssets, checkHead, isIgnored, parseHead, sortChecks } =
     await import("./lib/checks.js")
-  if (isIgnored(page.path, context.pages)) return { ignored: true, checks: [] }
+  if (isIgnored(page.path, context.checks.ignorePages)) return { ignored: true, checks: [] }
 
   const head = parseHead(page.html)
   const checks = sortChecks([
@@ -604,14 +668,17 @@ async function checkDevPage(page, context) {
  * @returns {import("astro").AstroIntegration}
  */
 export default function metadata(options = {}) {
-  const debug = debugOptions(options.debug)
+  const checks = checkOptions(options.checks)
 
-  /** @type {import("./integration").BuildContext} */
+  /** @type {import("./lib/checks").BuildContext} */
   const context = {
     dir: "",
     base: "/",
-    pages: options.pages?.ignore,
-    checks: { ignore: options.rules?.ignore, custom: options.rules?.custom },
+    checks: {
+      ignorePages: checks.ignorePages,
+      ignoreRules: checks.ignoreRules,
+      rules: checks.rules,
+    },
   }
 
   return {
@@ -625,16 +692,21 @@ export default function metadata(options = {}) {
         addDevToolbarApp,
         logger,
       }) => {
+        rejectOldOptions(options)
+        validateVerification(options.verification)
+
         const { validateCustomRules } = await import("./lib/checks.js")
         try {
-          validateCustomRules(options.rules?.custom)
+          validateCustomRules(checks.rules)
         } catch (error) {
           throw new Error(`${NAME} ${error instanceof Error ? error.message : String(error)}`, {
             cause: error,
           })
         }
 
-        const toolbar = command === "dev" && debug.client
+        warnAboutOptions(config, options, logger)
+
+        const toolbar = command === "dev" && checks.toolbar
         context.root = config.root
         context.site = config.site
         context.base = config.base
@@ -658,7 +730,7 @@ export default function metadata(options = {}) {
           if (options[key] !== undefined) runtime[key] = options[key]
         }
 
-        const adapter = i18nAdapter(config, logger)
+        const adapter = config.i18n ? i18nAdapter(config.i18n, config.base) : undefined
 
         // The config is plain data, so it goes to the components as a build-time constant
         updateConfig({
@@ -685,7 +757,7 @@ export default function metadata(options = {}) {
           })
         }
 
-        if (options.robots?.ai && canGenerateRobotsTxt(config, logger)) {
+        if (options.robotsTxt && canGenerateRobotsTxt(config, logger)) {
           injectRoute({
             pattern: "/robots.txt",
             entrypoint: new URL("./routes/robots-txt.ts", import.meta.url),
@@ -718,7 +790,7 @@ export default function metadata(options = {}) {
       // The dev toolbar app sends the page to this endpoint, and the server runs the
       // checks. The custom rules are functions in the Astro config, so only the server has them.
       "astro:server:setup": ({ server }) => {
-        if (!debug.client) return
+        if (!checks.toolbar) return
 
         server.middlewares.use((request, response, next) => {
           const url = request.url?.split("?")[0] ?? ""
@@ -730,11 +802,17 @@ export default function metadata(options = {}) {
         })
       },
       "astro:build:done": async ({ dir, logger }) => {
-        if (!debug.build) return
+        if (!checks.build) return
 
         context.dir = fileURLToPath(dir)
         context.sharp = loadSharp(context.root)
-        await checkPages(context, logger)
+        const errors = await checkPages(context, logger)
+        if (checks.build === "error" && errors > 0) {
+          const label = errors === 1 ? "1 page has" : `${errors} pages have`
+          throw new Error(
+            `${NAME} ${label} metadata errors. The build stops because of \`checks: { build: "error" }\`.`
+          )
+        }
       },
     },
   }

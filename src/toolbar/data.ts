@@ -56,7 +56,7 @@ export type PageMetadata = {
   hreflang: LinkTag[]
   manifest?: ManifestData
   schemas: JsonLd[]
-  /** True for a page that the `pages.ignore` option matches: it gets no checks. */
+  /** True for a page that the `checks.ignorePages` option matches: it gets no checks. */
   ignored: boolean
   /** The metadata tags of the head as HTML, one tag on each line. */
   source: string
@@ -233,7 +233,7 @@ export function summarize(checks: Check[]): CheckSummary {
 
 /** The result of the checks of a page. */
 export type PageChecks = {
-  /** True for a page that the `pages.ignore` option matches: it gets no checks. */
+  /** True for a page that the `checks.ignorePages` option matches: it gets no checks. */
   ignored: boolean
   checks: Check[]
 }
@@ -241,12 +241,24 @@ export type PageChecks = {
 const CHECK_PATH = "/__astro-metadata/check"
 
 /**
- * Returns the path of the current page without the base, e.g. "/blog/" for "/docs/blog/".
+ * The paths of the pages that the toolbar app checks.
  */
-function pagePath(): string {
-  const prefix = (getConfig().base ?? "/").replace(/\/$/, "")
-  const path = location.pathname
-  return prefix && path.startsWith(prefix) ? path.slice(prefix.length) || "/" : path
+export const Path = {
+  /**
+   * Returns a path without the base, for example "/blog/" for "/docs/blog/" with the base
+   * "/docs/". A path that only starts with the same letters, for example "/docsite", stays
+   * unchanged.
+   *
+   * @example Path.withoutBase("/docs/blog/", "/docs/") // "/blog/"
+   *
+   * @param path - The path of the page, for example "/docs/blog/".
+   * @param base - The `base` of the Astro config, for example "/docs/".
+   */
+  withoutBase(path: string, base: string): string {
+    const prefix = base.replace(/\/$/, "")
+    const underBase = path === prefix || path.startsWith(`${prefix}/`)
+    return prefix && underBase ? path.slice(prefix.length) || "/" : path
+  },
 }
 
 /**
@@ -263,7 +275,7 @@ export async function checkPage(): Promise<PageChecks> {
     const response = await fetch(`${prefix}${CHECK_PATH}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ html, path: pagePath(), assets }),
+      body: JSON.stringify({ html, path: Path.withoutBase(location.pathname, prefix), assets }),
     })
     if (!response.ok) throw new Error(`The server answered ${response.status}.`)
     const checks: PageChecks = await response.json()
