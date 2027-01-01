@@ -1,0 +1,22 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Site and publisher
+
+When the `schema` option is not `false` and a publisher name exists, the graph SHALL contain a `WebSite` with the `@id` `<site>/#website` and its publisher with the `@id` `<site>/#publisher`. The `WebSite` SHALL get the site name of the locale as `name`, else the publisher name. It SHALL also get the site description, the site URL, the page locale as `inLanguage`, and a link to the publisher.
+
+#### Scenario: Default publisher
+
+- **WHEN** the config has only `siteName: "Acme"`
+- **THEN** the graph contains a `WebSite` and an `Organization` with the name `Acme`
+
+#### Scenario: Schema off
+
+- **WHEN** the config has `schema: false`
+- **THEN** the graph has no `WebSite` and no publisher
+
+#### Scenario: Person as the publisher
+
+- **WHEN** the config has `siteName: "Acme"` and `schema: { publisher: { type: "Person", name: "Jane Doe" } }`
+- **THEN** the `WebSite` has the name `Acme` and the `Person` has the name `Jane Doe`
