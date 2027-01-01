@@ -51,7 +51,7 @@
     "schema-dts": "^2.1.0"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "^0.5.3",
+    "@astrojs/compiler-rs": "^0.6.0",
     "@playwright/test": "^1.66.0",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
