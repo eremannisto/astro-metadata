@@ -1,5 +1,5 @@
 ---
-import { Canonical, OpenGraph, Title } from "@mannisto/astro-metadata/components"
+import { Canonical, Hreflang, OpenGraph, Title } from "@mannisto/astro-metadata/components"
 ---
 
 <html lang="en">
@@ -9,6 +9,7 @@ import { Canonical, OpenGraph, Title } from "@mannisto/astro-metadata/components
     <Title title="Parts" />
     <Canonical />
     <OpenGraph title="Parts" />
+    <Hreflang hreflang={[{ hreflang: "fi", href: "/fi/parts" }]} />
   </head>
   <body></body>
 </html>

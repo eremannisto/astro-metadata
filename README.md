@@ -80,19 +80,12 @@ type Props = MetadataProps
 
 ## Documentation
 
-Read the full documentation at [docs.mannisto.io](https://docs.mannisto.io/astro-metadata/overview):
-
-- [Metadata component](https://docs.mannisto.io/astro-metadata/guides/metadata-component) and [multiple languages](https://docs.mannisto.io/astro-metadata/guides/multiple-languages)
-- [Favicons](https://docs.mannisto.io/astro-metadata/guides/favicons), the [web app manifest](https://docs.mannisto.io/astro-metadata/guides/web-app-manifest) and [structured data](https://docs.mannisto.io/astro-metadata/guides/structured-data)
-- [AI crawlers](https://docs.mannisto.io/astro-metadata/guides/ai-crawlers)
-- [Dev toolbar app](https://docs.mannisto.io/astro-metadata/checks/dev-toolbar-app), [check rules](https://docs.mannisto.io/astro-metadata/checks/rules) and [custom rules](https://docs.mannisto.io/astro-metadata/checks/custom-rules)
-- [Configuration](https://docs.mannisto.io/astro-metadata/reference/configuration) and [Metadata props](https://docs.mannisto.io/astro-metadata/reference/metadata-props)
-- [Migrate from v1](https://docs.mannisto.io/astro-metadata/migrate-from-v1)
+Read the [documentation of astro-metadata](https://docs.mannisto.io/astro-metadata/overview).
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the setup and the test commands. Report bugs and ideas in [GitHub issues](https://github.com/eremannisto/astro-metadata/issues).
+Read the [contributing guide](./CONTRIBUTING.md).
 
 ## License
 
-MIT © [Ere Männistö](https://github.com/eremannisto)
+MIT © [Ere Männistö](https://mannisto.io)

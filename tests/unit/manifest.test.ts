@@ -39,6 +39,7 @@ describe("Manifest.url", () => {
     expect(Manifest.url("en")).toBe("/manifest.webmanifest")
     expect(Manifest.url("fi")).toBe("/fi/manifest.webmanifest")
     expect(Manifest.url("de")).toBe("/manifest.webmanifest")
+    expect(Manifest.url("fi-FI")).toBe("/fi/manifest.webmanifest")
   })
 
   it("returns the path of your own manifest with the base", () => {
@@ -60,6 +61,7 @@ describe("Manifest.build", () => {
       manifest: { name: "My Site" },
     })
     expect(Manifest.build()).toEqual({
+      id: "/",
       name: "My Site",
       start_url: "/",
       scope: "/",
@@ -82,5 +84,22 @@ describe("Manifest.build", () => {
       start_url: "/fi/",
       shortcuts: [{ name: "Blog" }],
     })
+  })
+
+  it("gives each locale the id of the first locale, so the browser installs one app", () => {
+    vi.stubEnv("BASE_URL", "/docs/")
+    setConfig({
+      manifest: {
+        name: { en: "My Site", fi: "Sivustoni" },
+        startUrl: { en: "/app/", fi: "/fi/app/" },
+      },
+    })
+    expect(Manifest.build("en")).toMatchObject({ id: "/docs/app/", start_url: "/docs/app/" })
+    expect(Manifest.build("fi")).toMatchObject({ id: "/docs/app/", start_url: "/docs/fi/app/" })
+  })
+
+  it("keeps an id of the extra fields", () => {
+    setConfig({ manifest: { name: "My Site", extra: { id: "/my-app" } } })
+    expect(Manifest.build()).toMatchObject({ id: "/my-app" })
   })
 })

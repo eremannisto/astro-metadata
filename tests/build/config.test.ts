@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { findLink, findLinks } from "../../src/lib/head.js"
 import { builtFile, FIXTURES, readBuiltPage } from "../lib/fixtures.ts"
-import { schemaGraph } from "../lib/head.ts"
+import { hreflang, verificationTags, openGraphLocales, schemaGraph } from "../lib/head.ts"
 import { readIco, readPng } from "../lib/image.ts"
 
 /**
@@ -100,6 +100,7 @@ describe("single components", () => {
     expect(findLink(head, "canonical")).toBe("https://example.com/parts/")
     expect(head.meta["og:title"]).toBe("Parts")
     expect(head.meta["og:image"]).toBe("https://example.com/og.jpg")
+    expect(hreflang(head)).toEqual({ fi: "https://example.com/fi/parts/" })
 
     expect(head.meta.description).toBeUndefined()
     expect(head.meta["twitter:card"]).toBeUndefined()
@@ -109,8 +110,8 @@ describe("single components", () => {
 })
 
 describe("structured data", () => {
-  it("gives the page the site of the locale, and the breadcrumbs", () => {
-    const [website, publisher, breadcrumbs] = schemaGraph(
+  it("gives the page the site of the locale, the web page and the breadcrumbs", () => {
+    const [website, publisher, webPage, breadcrumbs] = schemaGraph(
       readBuiltPage("config", "/fi/schema").head
     )
     expect(website).toEqual({
@@ -119,10 +120,19 @@ describe("structured data", () => {
       name: "Config-sivusto",
       description: "Oletuskuvaus",
       url: "https://example.com/",
-      inLanguage: "fi",
       publisher: { "@id": "https://example.com/#publisher" },
     })
     expect(publisher).toMatchObject({ "@type": "Organization", name: "Config-sivusto" })
+    expect(webPage).toEqual({
+      "@type": "WebPage",
+      "@id": "https://example.com/fi/schema/",
+      url: "https://example.com/fi/schema/",
+      name: "Rakenne",
+      description: "Oletuskuvaus",
+      inLanguage: "fi",
+      isPartOf: { "@id": "https://example.com/#website" },
+      breadcrumb: { "@id": "https://example.com/fi/schema/#breadcrumbs" },
+    })
     expect(breadcrumbs).toMatchObject({
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -147,18 +157,6 @@ describe("generated favicon tags", () => {
         rel: "icon",
         type: "image/x-icon",
         href: expect.stringMatching(/^\/favicon\.ico\?v=[0-9a-f]{8}$/),
-        sizes: "32x32",
-      },
-      {
-        rel: "icon",
-        type: "image/png",
-        href: expect.stringMatching(/^\/favicon-16\.png\?v=[0-9a-f]{8}$/),
-        sizes: "16x16",
-      },
-      {
-        rel: "icon",
-        type: "image/png",
-        href: expect.stringMatching(/^\/favicon-32\.png\?v=[0-9a-f]{8}$/),
         sizes: "32x32",
       },
       {
@@ -194,19 +192,23 @@ describe("generated favicon files", () => {
     expect(png.corner).toEqual({ red: 0x1e, green: 0x40, blue: 0xaf, alpha: 255 })
   })
 
-  it.each([16, 32, 192, 512])("renders the %i px PNG icon", async (size) => {
+  it.each([192, 512])("renders the %i px PNG icon", async (size) => {
     const png = await readPng(fs.readFileSync(builtFile("config", `/favicon-${size}.png`)))
     expect(png).toMatchObject({ width: size, height: size, format: "png" })
   })
 
-  it("does not render the old maskable icon", () => {
-    expect(fs.existsSync(builtFile("config", "/favicon-mask.png"))).toBe(false)
-  })
+  it.each(["/favicon-mask.png", "/favicon-16.png", "/favicon-32.png"])(
+    "does not render the old file %s",
+    (file) => {
+      expect(fs.existsSync(builtFile("config", file))).toBe(false)
+    }
+  )
 })
 
 describe("manifest from the config", () => {
   it("writes the manifest of the first locale at the root, with the large icons", () => {
     expect(readJson("/manifest.webmanifest")).toEqual({
+      id: "/",
       name: "Config Site",
       short_name: "Config",
       lang: "en",
@@ -232,6 +234,7 @@ describe("manifest from the config", () => {
 
   it("writes one manifest for each other locale", () => {
     expect(readJson("/fi/manifest.webmanifest")).toMatchObject({
+      id: "/",
       name: "Config-sivusto",
       short_name: "Config",
       lang: "fi",
@@ -247,15 +250,88 @@ describe("manifest from the config", () => {
 })
 
 describe("robots.txt", () => {
-  it("blocks the AI training crawlers and allows the other crawlers", () => {
-    expect(readText("/robots.txt")).toContain("User-agent: GPTBot\n")
-    expect(readText("/robots.txt")).toContain("User-agent: ClaudeBot\n")
-    expect(readText("/robots.txt")).not.toContain("User-agent: OAI-SearchBot\n")
-    expect(readText("/robots.txt")).toContain("Disallow: /\n\nUser-agent: *\nAllow: /\n")
+  it("blocks the AI training crawlers and agents, then adds your own rules and the sitemap", () => {
+    const text = readText("/robots.txt")
+    expect(text).toContain("User-agent: GPTBot\n")
+    expect(text).toContain("User-agent: ChatGPT-User\n")
+    expect(text).not.toContain("User-agent: OAI-SearchBot\n")
+    expect(text).not.toContain("User-agent: Applebot\n")
+    expect(text).toMatch(
+      /Disallow: \/\n\nUser-agent: Googlebot\nDisallow: \/drafts\/\n\nUser-agent: \*\nAllow: \/\n\nSitemap: https:\/\/example\.com\/sitemap\.xml\n$/
+    )
   })
 
   it("keeps the extra directives in the robots meta tag only", () => {
     expect(readBuiltPage("config", "/").head.meta.robots).toBe("max-image-preview:large")
     expect(readText("/robots.txt")).not.toContain("max-image-preview")
+  })
+})
+
+/**
+ * Returns the path of the built file of an image URL of the config fixture.
+ */
+function builtImage(url: string): string {
+  return builtFile("config", new URL(url).pathname)
+}
+
+describe("imported images", () => {
+  it("gives the absolute URL of the built file, the size, the type and the alt text", () => {
+    const { head } = readBuiltPage("config", "/imported-image")
+    const image = head.meta["og:image"] ?? ""
+    expect(image).toMatch(/^https:\/\/example\.com\/_astro\/cover\.[\w-]+\.jpg$/)
+    expect(fs.existsSync(builtImage(image))).toBe(true)
+    expect(head.meta).toMatchObject({
+      "og:image:type": "image/jpeg",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "A blue cover",
+      "twitter:card": "summary_large_image",
+    })
+    expect(schemaGraph(head).find((item) => item["@type"] === "WebPage")).toBeDefined()
+  })
+
+  it("accepts the imported image without the url and alt object", () => {
+    const { head } = readBuiltPage("config", "/imported-image-only")
+    expect(head.meta["og:image"]).toBe(
+      readBuiltPage("config", "/imported-image").head.meta["og:image"]
+    )
+    expect(head.meta).toMatchObject({ "og:image:type": "image/jpeg", "og:image:width": "1200" })
+    expect(head.meta["og:image:alt"]).toBeUndefined()
+  })
+})
+
+describe("page opt-outs", () => {
+  it("shows the title without the template for titleTemplate false", () => {
+    const { head } = readBuiltPage("config", "/without-template")
+    expect(head.titles).toEqual(["Config Site: the full title"])
+    expect(head.meta["og:title"]).toBe("Config Site: the full title")
+  })
+
+  it("removes the canonical link and og:url for canonical false, and keeps hreflang", () => {
+    const { head, html } = readBuiltPage("config", "/without-canonical")
+    expect(findLink(head, "canonical")).toBeUndefined()
+    expect(head.meta["og:url"]).toBeUndefined()
+    expect(hreflang(head)).toEqual({
+      en: "https://example.com/without-canonical/",
+      fi: "https://example.com/fi/without-canonical/",
+      "x-default": "https://example.com/without-canonical/",
+    })
+    expect(openGraphLocales(html)).toEqual({ locale: undefined, alternates: ["fi_FI"] })
+    const webPage = schemaGraph(head).find((item) => item["@type"] === "WebPage")
+    expect(webPage).toMatchObject({ url: "https://example.com/without-canonical/" })
+  })
+})
+
+describe("verification", () => {
+  it("renders a meta tag for each code on each page", () => {
+    for (const page of ["/", "/finnish"]) {
+      const { html } = readBuiltPage("config", page)
+      expect(verificationTags(html)).toEqual([
+        ["google-site-verification", "google-one"],
+        ["google-site-verification", "google-two"],
+        ["msvalidate.01", "bing-code"],
+        ["p:domain_verify", "pinterest-code"],
+      ])
+    }
   })
 })

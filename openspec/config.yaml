@@ -1,0 +1,47 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Write all artifacts, docs and code comments in ASD-STE100 Simplified Technical English:
+  approved words, one word for one meaning, active voice, simple tenses, no -ing forms except in
+  technical names, max 20 words in an instruction and max 25 words in a description.
+  Use full words in all names. Do not use abbreviations such as el, e, btn, opts or ctx.
+  Group related functions in one namespace object (for example Site.name(), Favicon.links()),
+  and write JSDoc for each public method.
+  Use only the commit prefixes Feat:, Fix: and Chore:. Make small, logical commits.
+  Do not add Claude or AI attribution to commits, pull requests or release notes.
+  Never hard-code a port in tests, scripts or configs. Find a free port at runtime.
+  Run browsers only in headless mode in tests and scripts.
+  The integration code that Node loads (src/integration.js, src/lib/*.js) stays plain JavaScript
+  with a .d.ts file, because Node does not strip types in node_modules.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

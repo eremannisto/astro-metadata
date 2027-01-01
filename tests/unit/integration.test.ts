@@ -1,12 +1,13 @@
+import type { AstroConfig } from "astro"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import type { MetadataConfig } from "../../src/integration.js"
+import type { MetadataConfig, MetadataOptions } from "../../src/integration.js"
 import { GOOD } from "./lib/page.ts"
 import { buildDone, makeProject, messages, png, setUp } from "./lib/project.ts"
 import type { Project } from "./lib/project.ts"
 
 const SUMMARY =
-  "metadata problems. Turn off a rule with `rules.ignore`, or all build checks with `debug: { build: false }`."
+  "metadata problems. Turn off a rule with `checks.ignoreRules`, or the build checks with `checks: { build: false }`."
 
 let project: Project
 
@@ -71,12 +72,29 @@ describe("the build checks", () => {
   })
 
   it.each([
-    ["debug: false", false],
-    ["debug.build: false", { build: false }],
-  ])("does not check the pages with %s", async (_, debug) => {
+    ["checks: false", false],
+    ["checks.build: false", { build: false }],
+  ] as const)("does not check the pages with %s", async (_, checks) => {
     project.write("dist/index.html", "<html><head></head></html>")
-    const { integration } = await setUp(project, { debug })
+    const { integration } = await setUp(project, { checks })
     expect((await buildDone(integration, project)).warn).not.toHaveBeenCalled()
+  })
+
+  it('stops the build for a page with an error with build: "error"', async () => {
+    await writeGoodSite()
+    project.write("dist/about/index.html", GOOD.replace("<title>Hello &amp; welcome</title>", ""))
+    const { integration } = await setUp(project, { checks: { build: "error" } })
+    await expect(buildDone(integration, project)).rejects.toThrow(
+      '@mannisto/astro-metadata 1 page has metadata errors. The build stops because of `checks: { build: "error" }`.'
+    )
+  })
+
+  it('does not stop the build for warnings with build: "error"', async () => {
+    await writeGoodSite()
+    project.write("dist/hello/index.html", GOOD.replace("Hello &amp; welcome", "x".repeat(61)))
+    const { integration } = await setUp(project, { checks: { build: "error" } })
+    const warnings = messages((await buildDone(integration, project)).warn)
+    expect(warnings).toHaveLength(2)
   })
 
   it("skips the redirect pages of Astro", async () => {
@@ -89,11 +107,13 @@ describe("the build checks", () => {
     expect((await buildDone(integration, project)).warn).not.toHaveBeenCalled()
   })
 
-  it("skips the pages of the pages.ignore option", async () => {
+  it("skips the pages of the checks.ignorePages option", async () => {
     await writeGoodSite()
     project.write("dist/drafts/one/index.html", "<html><head></head></html>")
     project.write("dist/404.html", "<html><head></head></html>")
-    const { integration } = await setUp(project, { pages: { ignore: ["/drafts/**", "/404"] } })
+    const { integration } = await setUp(project, {
+      checks: { ignorePages: ["/drafts/**", "/404"] },
+    })
     expect((await buildDone(integration, project)).warn).not.toHaveBeenCalled()
   })
 
@@ -135,6 +155,14 @@ describe("the build checks", () => {
       "dist/hello/index.html",
       GOOD.replace("https://example.com/og.jpg", "https://cdn.example.org/og.jpg")
     )
+    const { integration } = await setUp(project)
+    expect((await buildDone(integration, project)).warn).not.toHaveBeenCalled()
+  })
+
+  it("reads a file with a % in its name", async () => {
+    await writeGoodSite()
+    project.write("dist/100%.jpg", await png(1200, 630))
+    project.write("dist/hello/index.html", GOOD.replace("og.jpg", "100%.jpg"))
     const { integration } = await setUp(project)
     expect((await buildDone(integration, project)).warn).not.toHaveBeenCalled()
   })
@@ -206,8 +234,6 @@ describe("the start-up checks", () => {
     ).toEqual([
       "/favicon.ico",
       "/favicon.svg",
-      "/favicon-16.png",
-      "/favicon-32.png",
       "/apple-touch-icon.png",
       "/favicon-192.png",
       "/favicon-512.png",
@@ -228,50 +254,107 @@ describe("the start-up checks", () => {
     ["src/pages/robots.txt.ts", "export const GET = () => new Response('')"],
   ])("does not generate robots.txt with your own %s", async (file, content) => {
     project.write(file, content)
-    const { logger, routes } = await setUp(project, { robots: { ai: { training: false } } })
+    const { logger, routes } = await setUp(project, { robotsTxt: { training: false } })
     expect(messages(logger.warn)).toEqual([
-      `${file} replaces the generated robots.txt. Remove it to use the \`robots.ai\` option.`,
+      `${file} replaces the generated robots.txt. Remove it to use the \`robotsTxt\` option.`,
     ])
     expect(routes).toEqual([])
   })
 
   it("warns that crawlers do not read robots.txt under a base", async () => {
-    const { logger, routes } = await setUp(project, { robots: { ai: {} } }, { base: "/docs/" })
+    const { logger, routes } = await setUp(project, { robotsTxt: true }, { base: "/docs/" })
     expect(messages(logger.warn)).toEqual([
       "The generated robots.txt is at /docs/robots.txt. Crawlers read robots.txt only at the root of the domain.",
     ])
     expect(routes).toMatchObject([{ pattern: "/robots.txt" }])
   })
 
-  it("warns when the runtime of @mannisto/astro-i18n is not found", async () => {
-    const bare = makeProject(false)
-    bare.write(
-      "node_modules/@mannisto/astro-i18n/package.json",
-      JSON.stringify({ name: "@mannisto/astro-i18n", exports: { ".": "./index.js" } })
-    )
-    try {
-      const { logger, updates } = await setUp(
-        bare,
-        {},
-        {
-          integrations: [{ name: "@mannisto/astro-i18n", hooks: {} }],
-        }
-      )
-      expect(messages(logger.warn)).toEqual([
-        "@mannisto/astro-i18n is in the config, but its runtime was not found.",
-      ])
-      expect(updates[0].vite.plugins).toEqual([])
-    } finally {
-      bare.remove()
+  it("adds the hreflang plugin only for the i18n option of Astro", async () => {
+    const i18n: AstroConfig["i18n"] = {
+      locales: ["en", "fi"],
+      defaultLocale: "en",
+      routing: {
+        prefixDefaultLocale: false,
+        redirectToDefaultLocale: true,
+        fallbackType: "redirect",
+      },
     }
+    const native = await setUp(project, {}, { i18n })
+    expect(native.updates[0].vite.plugins).toMatchObject([{ name: "astro-metadata:i18n" }])
+
+    const other = await setUp(project, {}, { integrations: [{ name: "other-i18n", hooks: {} }] })
+    expect(other.updates[0].vite.plugins).toEqual([])
+    expect(messages(other.logger.warn)).toEqual([])
+  })
+
+  it("warns without site in the Astro config", async () => {
+    const { logger } = await setUp(project, {}, { site: undefined })
+    expect(messages(logger.warn)).toEqual([
+      "Set `site` in the Astro config. Without `site`, the canonical URL, `og:url`, `og:image` and the hreflang links are not absolute, and social sites can not load the image.",
+    ])
+  })
+
+  it("warns about a title template without %s", async () => {
+    const one = await setUp(project, { titleTemplate: "%S | My Site" })
+    expect(messages(one.logger.warn)).toEqual([
+      "The `titleTemplate` has no %s. The pages show their title without the template.",
+    ])
+    const localized = await setUp(project, { titleTemplate: { en: "%s | Site", fi: "Sivusto" } })
+    expect(messages(localized.logger.warn)).toEqual([
+      'The `titleTemplate` of "fi" has no %s. The pages show their title without the template.',
+    ])
   })
 
   it("throws for a custom rule with a mistake", async () => {
     await expect(
       setUp(project, {
-        rules: { custom: [{ id: "", level: "warning", message: "", check: () => true }] },
+        checks: { rules: [{ id: "", level: "warning", message: "", check: () => true }] },
       })
     ).rejects.toThrow("@mannisto/astro-metadata A custom rule has no `id`.")
+  })
+
+  it("throws for the options of version 2, with the new option for each", async () => {
+    const robots = { index: true, ai: { search: false } }
+    const old: MetadataOptions & Record<string, unknown> = {
+      debug: false,
+      pages: { ignore: ["/drafts/**"] },
+      rules: { ignore: ["description-short"] },
+      schema: false,
+      robots,
+    }
+    await expect(setUp(project, old)).rejects.toThrow(
+      [
+        "@mannisto/astro-metadata Change the options of version 2:",
+        "- The `debug` option is now `checks`. Use `checks: false` for `debug: false`, `checks: { toolbar: false }` for `debug: { client: false }` and `checks: { build: false }` for `debug: { build: false }`.",
+        "- The `pages.ignore` option is now `checks.ignorePages`.",
+        "- The `rules` option is now in `checks`. Use `checks.ignoreRules` for `rules.ignore` and `checks.rules` for `rules.custom`.",
+        "- The `schema` option is now `publisher`. Use `publisher: { name, logo }` for `schema: { publisher: { name, logo } }` and `publisher: false` for `schema: false`.",
+        "- The `robots.ai` option is now `robotsTxt`. Use `robotsTxt: { training: false }` for `robots: { ai: { training: false } }`. The AI search crawlers are not blocked now: to block one, add it to `robotsTxt.rules`.",
+      ].join("\n")
+    )
+  })
+
+  it("throws for an unknown search engine in the verification option", async () => {
+    const verification = { google: "abc", yahoo: "def" } as MetadataOptions["verification"]
+    await expect(setUp(project, { verification })).rejects.toThrow(
+      '@mannisto/astro-metadata The `verification` option has no `yahoo`. Use `google`, `bing`, `yandex` or `other: { "meta-name": "code" }`.'
+    )
+  })
+
+  it.each([
+    '{ "google": "" }',
+    '{ "bing": ["abc", " "] }',
+    '{ "other": { "p:domain_verify": 42 } }',
+  ])("throws for an empty code or a code that is not a text: %s", async (json) => {
+    const verification = JSON.parse(json)
+    await expect(setUp(project, { verification })).rejects.toThrow(
+      "@mannisto/astro-metadata Each code of the `verification` option must be a text that is not empty."
+    )
+  })
+
+  it("accepts the robots meta tag options without an error", async () => {
+    const { logger } = await setUp(project, { robots: { index: false, follow: false } })
+    expect(messages(logger.warn)).toEqual([])
   })
 })
 
@@ -286,8 +369,10 @@ describe("the config of the integration", () => {
       themeColor: "#123456",
       feeds: [{ href: "/rss.xml" }],
       robots: { index: false },
+      robotsTxt: { training: false },
       manifest: "/manifest.webmanifest",
-      schema: false,
+      publisher: false,
+      verification: { google: "abc", other: { "p:domain_verify": "def" } },
     }
     const { updates } = await setUp(project, options)
     expect(JSON.parse(updates[0].vite.define.__ASTRO_METADATA__)).toMatchObject(options)
@@ -306,6 +391,16 @@ describe("the config of the integration", () => {
     })
   })
 
+  it("adds the robots.txt route for robotsTxt: true and for an object", async () => {
+    expect((await setUp(project, { robotsTxt: true })).routes).toMatchObject([
+      { pattern: "/robots.txt" },
+    ])
+    expect((await setUp(project, { robotsTxt: { agents: false } })).routes).toMatchObject([
+      { pattern: "/robots.txt" },
+    ])
+    expect((await setUp(project, { robotsTxt: false })).routes).toEqual([])
+  })
+
   it("adds the manifest route only for a manifest object", async () => {
     const generated = await setUp(project, { manifest: { name: "My Site" } })
     expect(generated.routes).toMatchObject([{ pattern: "/[...lang]/manifest.webmanifest" }])
@@ -315,10 +410,14 @@ describe("the config of the integration", () => {
 
   it.each([
     ["dev", undefined, 1],
-    ["dev", { client: false }, 0],
+    ["dev", { toolbar: false }, 0],
+    ["dev", false, 0],
     ["build", undefined, 0],
-  ] as const)("adds the dev toolbar app in %s with debug %o: %i", async (command, debug, count) => {
-    const { apps } = await setUp(project, { debug }, { command })
-    expect(apps).toHaveLength(count)
-  })
+  ] as const)(
+    "adds the dev toolbar app in %s with checks %o: %i",
+    async (command, checks, count) => {
+      const { apps } = await setUp(project, { checks }, { command })
+      expect(apps).toHaveLength(count)
+    }
+  )
 })

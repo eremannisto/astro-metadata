@@ -1,10 +1,11 @@
 ---
-import { fullTitle, pageLocale } from "../lib/page.ts"
+import { Page } from "../lib/page.ts"
 import type { MetadataProps } from "../lib/page.ts"
 
-export type Props = Pick<MetadataProps, "title" | "locale">
+export type Props = Pick<MetadataProps, "title" | "titleTemplate" | "locale">
 
-const title = fullTitle(Astro.props.title, pageLocale(Astro, Astro.props))
+const props = Astro.props
+const title = Page.title(props.title, Page.locale(Astro, props), props.titleTemplate)
 ---
 
 {title && <title>{title}</title>}

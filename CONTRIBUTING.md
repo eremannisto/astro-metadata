@@ -38,7 +38,7 @@ Each script runs alone. The coverage report must stay above the thresholds in `v
 | Folder | Tool | Content |
 |---|---|---|
 | `tests/unit/` | Vitest | The functions in `src/lib`, and the hooks of the integration with a temporary `dist` folder |
-| `tests/types/` | Vitest | The types of `src/integration.d.ts` |
+| `tests/types/` | Vitest | The types of `src/integration.d.ts` and the props of the components |
 | `tests/build/` | Vitest | The built pages and files of the fixtures, the client code for old browsers, and HTTP checks on the dev servers |
 | `tests/e2e/` | Playwright | The dev toolbar app in a browser |
 | `tests/package/` | Vitest | The packed package in a new project |
@@ -50,14 +50,14 @@ The fixtures:
 | Fixture | Content |
 |---|---|
 | `basic` | The components without the integration |
-| `config` | The site values, an SVG favicon, the manifest, `robots.txt` and custom rules |
+| `config` | The site values, the verification codes, an imported image, the page opt-outs, an SVG favicon, the manifest, `robots.txt` and custom rules |
 | `favicon` | A PNG favicon with custom files, a `base` and `trailingSlash: "never"` |
-| `i18n` | The locales of `@mannisto/astro-i18n` |
 | `native` | The `i18n` option of Astro |
+| `props` | The `locale`, `canonical` and `hreflang` props with the data of an i18n library |
 
-The global setup of the build tests builds all fixtures at the same time. It skips a fixture when its `dist` is newer than `src`, the fixture and `pnpm-lock.yaml`. To build again, delete the `dist` folder of the fixture. Then the setup starts one dev server for each fixture. The `dev-*.test.ts` files send requests to these servers. `dev-head.test.ts` compares the head of each page in dev with the built head.
+The global setup of the build tests builds all fixtures at the same time. It skips a fixture when its `dist` is newer than `src`, the fixture and `pnpm-lock.yaml`. To build again, delete the `dist` folder of the fixture. Then the setup starts one dev server for each fixture. The `dev-*.test.ts` files send requests to these servers. `dev-head.test.ts` compares the head of each page in dev with the built head. Only the `og:image` of an imported image is different: dev serves the source file from `/@fs/`.
 
-Each server gets a free port when the tests start, so a server on port 4321 does not change the results.
+Each server gets a free port when the tests start: port 4321, the default port of Astro, or the next free port after it.
 
 The build tests bundle the dev toolbar app and check it with `es-check`. The app must run in Chrome 107, Edge 107, Firefox 104 and Safari 16. Use `[...list].sort()` in place of `toSorted()`.
 
@@ -70,7 +70,7 @@ astro-metadata/
   src/
     assets/icons/     # The icons of the dev toolbar app
     components/       # The Metadata component (@mannisto/astro-metadata/components)
-    lib/              # The Site, Favicon, Manifest, RobotsTxt and Schema namespaces, and the checks
+    lib/              # The Site, Favicon, Manifest, Page, RobotsTxt, Schema and Verification namespaces, and the checks
     routes/           # The injected favicon, manifest and robots.txt endpoints
     toolbar/          # The dev toolbar app
     integration.js    # The integration (plain JavaScript, the default export)
@@ -82,13 +82,22 @@ astro-metadata/
 
 ## AI crawler list
 
-`src/lib/ai-bots.json` has the AI crawler names of [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt). A GitHub Action updates the list each month and opens a pull request. To update the list yourself, run:
+`src/lib/ai-bots.json` has the AI crawler names of [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt), each with a reviewed kind:
+
+| Kind | Use | Blocked by |
+| --- | --- | --- |
+| `training` | Collects pages to train AI models | `training: false` |
+| `agents` | Loads a page for a user: AI assistants, AI agents and coding agents | `agents: false` |
+| `search` | Makes a search index or AI search results | Never |
+| `other` | Link previews, data providers, SEO tools, or an unclear use | Never |
+
+A GitHub Action updates the list each month and opens a pull request. To update the list yourself, run:
 
 ```bash
 pnpm bots:update
 ```
 
-`src/lib/robots-txt.ts` has three short lists: the AI search crawlers, the training crawlers of the large companies, and the crawlers that `robots.txt` never blocks. Update them from the documentation of each company.
+The script keeps the kind of each name in the file. A new name gets the kind of its category in ai.robots.txt. Check the kind of each new name in the documentation of the company and on [Known Agents](https://knownagents.com/agents). The documentation of the company wins. The list has only names with letters, `_` and `-`, as RFC 9309 requires. A short name that is a part of the name of a search crawler, for example `Spider` in `Baiduspider`, gets the kind `other`.
 
 ## Pull requests
 

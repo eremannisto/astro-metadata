@@ -13,7 +13,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url))
 export const FIXTURES = path.join(ROOT, "tests/fixtures/")
 
 /** The names of the fixtures, one for each folder in `tests/fixtures`. */
-export const FIXTURE_NAMES = ["basic", "config", "favicon", "i18n", "native"] as const
+export const FIXTURE_NAMES = ["basic", "config", "favicon", "native", "props"] as const
 
 export type FixtureName = (typeof FIXTURE_NAMES)[number]
 

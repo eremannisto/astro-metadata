@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe("Schema.graph", () => {
-  it("gives each page the website and an organization with the site name", () => {
+  it("gives each page the website, an organization with the site name and the web page", () => {
     const graph = Schema.graph(PAGE)
     expect(JSON.parse(JSON.stringify(graph))).toEqual({
       "@context": "https://schema.org",
@@ -47,20 +47,67 @@ describe("Schema.graph", () => {
           name: "Acme Studio",
           url: "https://example.com/",
         },
+        {
+          "@type": "WebPage",
+          "@id": "https://example.com/blog/hello/",
+          url: "https://example.com/blog/hello/",
+          isPartOf: { "@id": "https://example.com/#website" },
+        },
       ],
     })
   })
 
-  it("uses the values of the locale", () => {
-    const [website, publisher] = items({ locale: "fi" })
-    expect(website).toMatchObject({ name: "Acme Studio Suomi", inLanguage: "fi" })
+  it("uses the values of the locale, and gives the language to the web page", () => {
+    const [website, publisher, webPage] = items({ locale: "fi", title: "Tietoa" })
+    expect(website).toMatchObject({ name: "Acme Studio Suomi" })
+    expect(website.inLanguage).toBeUndefined()
     expect(publisher).toMatchObject({ name: "Acme Studio Suomi" })
+    expect(webPage).toMatchObject({ "@type": "WebPage", name: "Tietoa", inLanguage: "fi" })
+  })
+
+  it("writes the locale as a BCP 47 tag in inLanguage", () => {
+    const [website, , webPage] = items({ locale: "fi_FI" })
+    expect(website).toMatchObject({ name: "Acme Studio Suomi" })
+    expect(webPage).toMatchObject({ inLanguage: "fi-FI" })
+  })
+
+  it("gives the web page the title and the description of the page", () => {
+    expect(items({ title: "Hello", description: "The first post." })[2]).toEqual({
+      "@type": "WebPage",
+      "@id": "https://example.com/blog/hello/",
+      url: "https://example.com/blog/hello/",
+      name: "Hello",
+      description: "The first post.",
+      isPartOf: { "@id": "https://example.com/#website" },
+    })
+  })
+
+  it("gives an error page no web page", () => {
+    const types = items({ errorPage: true }).map((item) => {
+      return item["@type"]
+    })
+    expect(types).toEqual(["WebSite", "Organization"])
+  })
+
+  it("gives the WebSite the site name, also with a Person as the publisher", () => {
+    setConfig({
+      siteName: { en: "Acme Studio", fi: "Acme Studio Suomi" },
+      publisher: { type: "Person", name: "Jane Doe" },
+    })
+    const [website, publisher] = items({ locale: "fi" })
+    expect(website).toMatchObject({ "@type": "WebSite", name: "Acme Studio Suomi" })
+    expect(publisher).toMatchObject({ "@type": "Person", name: "Jane Doe" })
+  })
+
+  it("gives the WebSite the publisher name without a site name", () => {
+    setConfig({ publisher: { name: "Acme Oy" } })
+    expect(items()[0]).toMatchObject({ "@type": "WebSite", name: "Acme Oy" })
   })
 
   it("uses the publisher of the config", () => {
     setConfig({
       siteName: "Acme Studio",
-      schema: { publisher: { logo: "/logo.png", sameAs: ["https://github.com/acme"] } },
+      publisher: { logo: "/logo.png", sameAs: ["https://github.com/acme"] },
     })
     expect(items()[1]).toMatchObject({
       "@type": "Organization",
@@ -70,7 +117,7 @@ describe("Schema.graph", () => {
 
     setConfig({
       siteName: "Acme Studio",
-      schema: { publisher: { type: "Person", logo: "/a.png" } },
+      publisher: { type: "Person", logo: "/a.png" },
     })
     expect(items()[1]).toEqual({
       "@type": "Person",
@@ -89,7 +136,7 @@ describe("Schema.graph", () => {
       published: new Date("2026-01-02T03:04:05Z"),
       modified: "2026-02-01",
       author: ["Acme Writer", { name: "Acme Editor", url: "/editor" }],
-    })[2]
+    })[3]
     expect(article).toEqual({
       "@type": "Article",
       "@id": "https://example.com/blog/hello/#article",
@@ -103,17 +150,18 @@ describe("Schema.graph", () => {
         { "@type": "Person", name: "Acme Editor", url: "https://example.com/editor" },
       ],
       publisher: { "@id": "https://example.com/#publisher" },
-      mainEntityOfPage: "https://example.com/blog/hello/",
+      mainEntityOfPage: { "@id": "https://example.com/blog/hello/" },
     })
   })
 
-  it("numbers the breadcrumbs and makes the URLs absolute", () => {
-    const breadcrumbs = items({
+  it("numbers the breadcrumbs, makes the URLs absolute and links them to the web page", () => {
+    const [, , webPage, breadcrumbs] = items({
       breadcrumbs: [
         { name: "Home", url: "/" },
         { name: "Blog", url: "/blog" },
       ],
-    })[2]
+    })
+    expect(webPage.breadcrumb).toEqual({ "@id": "https://example.com/blog/hello/#breadcrumbs" })
     expect(breadcrumbs).toEqual({
       "@type": "BreadcrumbList",
       "@id": "https://example.com/blog/hello/#breadcrumbs",
@@ -127,12 +175,12 @@ describe("Schema.graph", () => {
   it("adds your own items without their context", () => {
     const product = items({
       items: [{ "@context": "https://schema.org", "@type": "Product", name: "Desk" }],
-    })[2]
+    })[3]
     expect(product).toEqual({ "@type": "Product", name: "Desk" })
   })
 
-  it("turns off the site data with schema: false", () => {
-    setConfig({ siteName: "Acme Studio", schema: false })
+  it("turns off the site data and the web page with publisher: false", () => {
+    setConfig({ siteName: "Acme Studio", publisher: false })
     expect(Schema.graph(PAGE)).toBeUndefined()
     expect(items({ breadcrumbs: [{ name: "Home", url: "/" }] })).toHaveLength(1)
   })

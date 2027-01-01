@@ -29,3 +29,7 @@ tests/e2e/results/
 # Coverage report
 coverage/
 playwright-report/
+
+# OpenSpec agent files, the OpenSpec CLI makes them again
+.agents/
+.claude/

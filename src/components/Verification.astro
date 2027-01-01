@@ -1,0 +1,7 @@
+---
+import { Verification } from "../lib/verification.ts"
+---
+
+{Verification.tags().map((tag) => {
+  return <meta name={tag.name} content={tag.content} />
+})}

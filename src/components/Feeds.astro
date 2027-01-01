@@ -1,12 +1,12 @@
 ---
 import { getConfig, localize } from "../lib/config.ts"
-import { pageLocale } from "../lib/page.ts"
+import { Page } from "../lib/page.ts"
 import type { MetadataProps } from "../lib/page.ts"
 import { withBase } from "../lib/url.ts"
 
 export type Props = Pick<MetadataProps, "locale">
 
-const locale = pageLocale(Astro, Astro.props)
+const locale = Page.locale(Astro, Astro.props)
 
 const FEED_TYPES = {
   rss: "application/rss+xml",

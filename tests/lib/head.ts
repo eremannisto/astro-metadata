@@ -28,6 +28,17 @@ export function metaValues(html: string, property: string): string[] {
 }
 
 /**
+ * Returns the name and the content of each verification meta tag, in the order of the page.
+ */
+export function verificationTags(html: string): [string, string][] {
+  const pattern =
+    /<meta name="(google-site-verification|msvalidate\.01|yandex-verification|p:domain_verify)" content="([^"]*)"/g
+  return [...html.matchAll(pattern)].map((match) => {
+    return [match[1], match[2]]
+  })
+}
+
+/**
  * Returns the Open Graph locale of a page and its other locales.
  */
 export function openGraphLocales(html: string): { locale?: string; alternates: string[] } {

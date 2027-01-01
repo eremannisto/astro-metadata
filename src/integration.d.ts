@@ -1,12 +1,12 @@
 import type { AstroIntegration } from "astro"
 
-import type { CheckOptions, CustomRule, HeadData } from "./lib/checks"
+import type { CustomRule, HeadData } from "./lib/checks"
 import type { MetadataConfig } from "./lib/config.ts"
 import type { FaviconFile } from "./lib/favicon-files"
 
 export type { FaviconFile, HeadData, MetadataConfig }
 
-/** A check rule of your own, for the `rules.custom` option. */
+/** A check rule of your own, for the `checks.rules` option. */
 export type MetadataRule = CustomRule
 
 export type FaviconOptions = {
@@ -33,14 +33,48 @@ export type FaviconOptions = {
    * [
    *   { path: "/favicon.ico", sizes: [16, 32] },
    *   { path: "/favicon.svg" }, // only for an SVG source
-   *   { path: "/favicon-16.png", size: 16 },
-   *   { path: "/favicon-32.png", size: 32 },
    *   { path: "/apple-touch-icon.png", size: 180 },
    *   { path: "/favicon-192.png", size: 192 },
    *   { path: "/favicon-512.png", size: 512 },
    * ]
    */
   files?: FaviconFile[]
+}
+
+/**
+ * The checks of the metadata: the Metadata app in the Astro dev toolbar, and the checks of
+ * the built pages in the build log.
+ */
+export type CheckOptions = {
+  /**
+   * The Metadata app in the Astro dev toolbar.
+   *
+   * @default true
+   */
+  toolbar?: boolean
+  /**
+   * The checks of the built pages. `true` logs the problems. `"error"` also stops the build
+   * when a page has an error. `false` turns the build checks off.
+   *
+   * @default true
+   */
+  build?: boolean | "error"
+  /**
+   * The pages without checks, as path patterns without the base. `*` matches one part
+   * of the path, and `**` matches any number of parts. The dev toolbar app shows the
+   * other values of these pages, without problems.
+   *
+   * @example ["/drafts/**"]
+   */
+  ignorePages?: string[]
+  /**
+   * The ids of the rules to turn off. The ids are in `src/lib/rules.js`.
+   *
+   * @example ["description-short", "og-image-alt-missing"]
+   */
+  ignoreRules?: string[]
+  /** Your own rules. They run in the dev toolbar app and in the build. */
+  rules?: MetadataRule[]
 }
 
 /**
@@ -53,55 +87,13 @@ export type MetadataOptions = MetadataConfig & {
    */
   favicon?: FaviconOptions
   /**
-   * The debug features: the Metadata app in the Astro dev toolbar (`client`), and the
-   * checks of the built pages in the build log (`build`). Set to false to turn off both.
+   * The checks of the metadata. Set to false to turn off the dev toolbar app and the
+   * build checks.
    *
    * @default true
-   * @example { client: true, build: false }
+   * @example { build: "error", ignoreRules: ["description-short"] }
    */
-  debug?: boolean | { client?: boolean; build?: boolean }
-  /**
-   * The pages to check.
-   */
-  pages?: {
-    /**
-     * The pages without checks, as path patterns without the base. `*` matches one part
-     * of the path, and `**` matches any number of parts. The dev toolbar app shows the
-     * other values of these pages, without problems.
-     *
-     * @example ["/404", "/drafts/**"]
-     */
-    ignore?: string[]
-  }
-  /**
-   * The check rules: turn off rules of the package, and add your own rules.
-   * The rules run in the dev toolbar app and in the build.
-   */
-  rules?: {
-    /**
-     * The ids of the rules to turn off. The ids are in `src/lib/rules.js`.
-     *
-     * @example ["description-short", "og-image-alt-missing"]
-     */
-    ignore?: string[]
-    /** Your own rules. */
-    custom?: MetadataRule[]
-  }
-}
-
-/** The values that the build checks need. */
-export type BuildContext = {
-  /** The output directory of the build. */
-  dir: string
-  root?: URL
-  site?: string
-  base: string
-  /** The path patterns of the pages without checks. */
-  pages?: string[]
-  /** The rules to turn off, and the custom rules. */
-  checks: CheckOptions
-  /** sharp, for the size of the images. Without sharp, the checks skip the size. */
-  sharp?: (file: string) => { metadata(): Promise<{ width?: number; height?: number }> }
+  checks?: boolean | CheckOptions
 }
 
 /**

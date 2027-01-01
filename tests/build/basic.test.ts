@@ -98,7 +98,7 @@ describe("Metadata without the integration", () => {
           image: ["https://example.com/spring.jpg"],
           datePublished: "2026-03-01",
           author: [{ "@type": "Person", name: "Acme Writer" }],
-          mainEntityOfPage: "https://example.com/",
+          mainEntityOfPage: { "@id": "https://example.com/" },
         },
         { "@type": "WebSite", name: "My Site" },
       ],

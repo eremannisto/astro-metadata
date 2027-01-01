@@ -1,4 +1,4 @@
-import { getConfig, localize } from "./config.ts"
+import { getConfig, localize, Locale } from "./config.ts"
 import type { Localized } from "./config.ts"
 import { Favicon } from "./favicon.ts"
 import { withBase } from "./url.ts"
@@ -46,13 +46,6 @@ function generated(): ManifestConfig | undefined {
  */
 export const Manifest = {
   /**
-   * Returns the `manifest` option, or undefined without it.
-   */
-  get config(): ManifestConfig | string | undefined {
-    return getConfig().manifest
-  },
-
-  /**
    * Returns the generated manifest files. The first locale of the texts uses
    * /manifest.webmanifest, the other locales use /<locale>/manifest.webmanifest.
    * Returns an empty list for no manifest or your own manifest.
@@ -74,7 +67,8 @@ export const Manifest = {
   },
 
   /**
-   * Returns the URL of the manifest for a locale, with the base.
+   * Returns the URL of the manifest for a locale, with the base. The locale matches the
+   * locales of the manifest with `Locale.match()`, so "fi-FI" gets the "fi" manifest.
    * An unknown locale gets the manifest at the root.
    *
    * @example Manifest.url("fi") // "/fi/manifest.webmanifest"
@@ -84,15 +78,23 @@ export const Manifest = {
     if (!manifest) return undefined
     if (typeof manifest === "string") return withBase(manifest)
 
-    const path = Manifest.paths().find((entry) => {
-      return entry.locale === locale
+    const paths = Manifest.paths()
+    const key = Locale.match(
+      paths.flatMap((path) => {
+        return path.locale ? [path.locale] : []
+      }),
+      locale
+    )
+    const path = paths.find((entry) => {
+      return entry.locale !== undefined && entry.locale === key
     })
     return withBase(path?.lang ? `/${path.lang}/manifest.webmanifest` : "/manifest.webmanifest")
   },
 
   /**
    * Builds the manifest for a locale, with the generated favicons as its icons.
-   * Returns undefined for no manifest or your own manifest.
+   * The `id` is the start URL of the first locale in each file, so the browser installs
+   * one app for all locales. Returns undefined for no manifest or your own manifest.
    */
   build(locale?: string): Record<string, unknown> | undefined {
     const manifest = generated()
@@ -104,6 +106,7 @@ export const Manifest = {
     const icons = Favicon.icons()
 
     const json: Record<string, unknown> = {
+      id: withBase(localize(manifest.startUrl) ?? "/"),
       name: localize(manifest.name, locale),
       short_name: localize(manifest.shortName, locale),
       description: localize(manifest.description, locale),

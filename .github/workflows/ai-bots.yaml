@@ -24,4 +24,4 @@ jobs:
           branch: update-ai-bots
           commit-message: "Chore: Update the AI crawler list"
           title: "Chore: Update the AI crawler list"
-          body: "The new AI crawler names from ai.robots.txt."
+          body: "The new AI crawler names from ai.robots.txt. Review the kind of each new name in src/lib/ai-bots.json: training, agents, search or other."

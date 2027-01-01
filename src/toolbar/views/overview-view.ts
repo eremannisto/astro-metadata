@@ -24,7 +24,7 @@ import styles from "./overview-view.css?inline"
 
 /** An icon file of the page: a link tag or an icon of the web app manifest. */
 type IconFile = {
-  /** The path of the file, without the query, e.g. "/favicon-32.png". */
+  /** The path of the file, without the query, for example "/favicon-192.png". */
   path: string
   /** The URL to load the image. */
   src: string
@@ -228,7 +228,7 @@ export class OverviewView extends LitElement {
           <astro-metadata-alert
             level="info"
             heading="Checks are off for this page"
-            .items=${[{ content: withCode("The `pages.ignore` option of the integration matches this page.") }]}
+            .items=${[{ content: withCode("The `checks.ignorePages` option of the integration matches this page.") }]}
           ></astro-metadata-alert>
         </div>
       `
