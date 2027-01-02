@@ -1,6 +1,6 @@
 {
   "name": "@mannisto/astro-metadata",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Astro components and an integration for page metadata, favicons, the web app manifest and structured data, with a dev toolbar app that checks pages.",
   "keywords": [
     "astro",
